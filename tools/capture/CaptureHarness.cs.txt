@@ -1,4 +1,5 @@
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using UnityEditor;
 using UnityEngine;
@@ -7,7 +8,7 @@ using UnityEngine.UI;
 namespace SkipRun.EditorTools
 {
     // tools/capture/capture_page_flip.sh が、複製したプロジェクトにだけ入れて使う(本体の Assets には置かない)。
-    // ページめくり演出を、実際の Unity の描画で時間ごとに PNG に書き出す
+    // 実際の Unity の描画で、演出やコースの絵を PNG に書き出す
     public static class CaptureHarness
     {
         public static void Run()
@@ -63,6 +64,79 @@ namespace SkipRun.EditorTools
                     File.WriteAllBytes(Path.Combine(outDir, $"{side}_{frame:00}_{t:0.00}.png"), tex.EncodeToPNG());
                 }
                 Debug.Log("[Capture] done " + frame);
+                EditorApplication.Exit(0);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+                EditorApplication.Exit(1);
+            }
+        }
+
+        // コースの絵(地面・穴・ブロック・コイン・ボーナス区間・AD 壁)と主人公を、ゲームと同じカメラで描く
+        public static void RunCourse()
+        {
+            string outDir = System.Environment.GetEnvironmentVariable("CAPTURE_OUT") ?? "capture";
+            Directory.CreateDirectory(outDir);
+            try
+            {
+                var course = new Course(42);
+                int ad = Enumerable.Range(0, 80).First(i => course.GetChunk(i).Items.Any(it => it.Type == ItemType.AdWall));
+                var block = Enumerable.Range(0, 80).SelectMany(i => course.GetChunk(i).Items).First(it => it.Type == ItemType.Block);
+                var hole = Enumerable.Range(0, 80).SelectMany(i => course.GetChunk(i).Items).First(it => it.Type == ItemType.Hole);
+                float wall = ad * Tuning.ChunkLength + Tuning.ChunkLength * 0.5f;
+                var shots = new (string name, float x, int w, int h)[]
+                {
+                    ("a_block_portrait", block.X - 3f, 540, 960),
+                    ("b_hole_portrait", hole.X - 3f, 540, 960),
+                    ("c_bonus_portrait", (ad - 1) * Tuning.ChunkLength + 3f, 540, 960),
+                    ("d_adwall_portrait", wall - 5f, 540, 960),
+                    ("a_block_landscape", block.X - 3f, 960, 540),
+                    ("b_hole_landscape", hole.X - 3f, 960, 540),
+                    ("c_bonus_landscape", (ad - 1) * Tuning.ChunkLength + 3f, 960, 540),
+                    ("d_adwall_landscape", wall - 5f, 960, 540),
+                };
+                foreach (var shot in shots)
+                {
+                    for (int boil = 0; boil < 2; boil++)
+                    {
+                        float time = boil / (float)Tuning.BoilFps + 0.01f;
+                        var rt = new RenderTexture(shot.w, shot.h, 24);
+                        var cam = new GameObject("Cam").AddComponent<Camera>();
+                        cam.orthographic = true;
+                        cam.clearFlags = CameraClearFlags.SolidColor;
+                        cam.backgroundColor = Palette.Paper;
+                        cam.targetTexture = rt;
+                        var frame = CameraFraming.Compute(shot.x, (float)shot.w / shot.h, 8f);
+                        cam.orthographicSize = frame.HalfHeight;
+                        cam.transform.position = new Vector3(frame.CenterX, frame.CenterY, -10f);
+
+                        var paper = new GameObject("Paper").AddComponent<PaperBackground>();
+                        paper.Refresh(frame);
+                        var view = new GameObject("Course").AddComponent<CourseView>();
+                        view.Init(course, _ => false);
+                        view.Refresh(frame.Left - 2f, frame.Right + 2f, time);
+
+                        var flip = new GameObject("Player").AddComponent<FlipView>();
+                        typeof(FlipView).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(flip, null);
+                        for (int i = 0; i < 30; i++) flip.Animate(1f / 30f, FlipPoseKind.Run, 8f, false, time);
+                        flip.transform.position = new Vector3(shot.x, 0f, 0f);
+
+                        cam.Render();
+                        RenderTexture.active = rt;
+                        var tex = new Texture2D(shot.w, shot.h, TextureFormat.RGB24, false);
+                        tex.ReadPixels(new Rect(0, 0, shot.w, shot.h), 0, 0);
+                        tex.Apply();
+                        RenderTexture.active = null;
+                        File.WriteAllBytes(Path.Combine(outDir, $"{shot.name}_{boil}.png"), tex.EncodeToPNG());
+
+                        Object.DestroyImmediate(cam.gameObject);
+                        Object.DestroyImmediate(paper.gameObject);
+                        Object.DestroyImmediate(view.gameObject);
+                        Object.DestroyImmediate(flip.gameObject);
+                    }
+                }
+                Debug.Log("[Capture] course done");
                 EditorApplication.Exit(0);
             }
             catch (System.Exception e)

@@ -121,7 +121,7 @@ namespace SkipRun
             var frame = CameraFraming.Compute(x, cam.aspect, Timeline.Speed(rules.Time));
             cam.orthographicSize = frame.HalfHeight;
             cam.transform.position = new Vector3(frame.CenterX, frame.CenterY, -10f);
-            courseView.Refresh(frame.Left - 2f, frame.Right + 2f);
+            courseView.Refresh(frame.Left - 2f, frame.Right + 2f, Time.time);
             paper.Refresh(frame);
 
             bool adAhead = running &&

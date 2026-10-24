@@ -48,8 +48,14 @@ namespace NUnit.Framework
         public static double D(object o) => Convert.ToDouble(o);
     }
 
+    public class NotBuilder
+    {
+        public Constraint EqualTo(object e) { var c = Is.EqualTo(e); return new Constraint(a => !c.Matches(a), "not " + c.Desc); }
+    }
+
     public static class Is
     {
+        public static NotBuilder Not => new NotBuilder();
         public static EqualConstraint EqualTo(object e) => new EqualConstraint(e);
         public static Constraint True => new Constraint(a => a is bool b && b, "true");
         public static Constraint False => new Constraint(a => a is bool b && !b, "false");

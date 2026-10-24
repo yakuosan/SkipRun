@@ -218,6 +218,17 @@ namespace SkipRun.Tests
             }
         }
 
+        [Test]
+        public void VISUAL_17_ボーナス区間はAD壁の直前のチャンク([ValueSource(nameof(Seeds))] int seed)
+        {
+            var course = new Course(seed);
+            for (int i = 0; i < ChunkCount; i++)
+            {
+                bool nextIsAd = IsAdChunk(course.GetChunk(i + 1));
+                Assert.That(course.IsBonusChunk(i), Is.EqualTo(nextIsAd && i >= Tuning.SafeChunks), $"chunk {i}");
+            }
+        }
+
         // ---------- 当たり判定(設計 5章)----------
 
         static Course CourseWithFirstItem(ItemType type, out CourseItem item)

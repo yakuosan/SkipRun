@@ -155,6 +155,9 @@ namespace SkipRun
             return chunk;
         }
 
+        // AD 壁の直前のボーナス区間か(COURSE-11)
+        public bool IsBonusChunk(int index) => index >= Tuning.SafeChunks && IsAdChunk(index + 1);
+
         // AD 壁はグループ(AdGroupSize チャンク)ごとに1つ。グループ内の位置はランダム
         bool IsAdChunk(int index)
         {
