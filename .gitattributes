@@ -1,0 +1,22 @@
+# 改行コードをそろえる
+* text=auto
+
+# Unity のテキスト形式のアセット
+*.cs text diff=csharp
+*.unity text
+*.prefab text
+*.asset text
+*.meta text
+*.asmdef text
+
+# バイナリ(差分を取らない)
+*.ttf binary
+*.otf binary
+*.png binary
+*.jpg binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+
+# ライセンス文は配布元のまま残す(改行コードも変えない)
+OFL.txt -text

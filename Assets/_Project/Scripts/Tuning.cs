@@ -1,0 +1,67 @@
+namespace SkipRun
+{
+    // ゲームバランスの調整値をまとめた場所。数値を変えて遊び心地を調整する
+    public static class Tuning
+    {
+        // スキップ / 巻き戻しで動く時間(秒)
+        public const float SkipSeconds = 10f;
+
+        // 走る速度(units/秒)。時間とともに加速し MaxSpeed で頭打ち
+        public const float BaseSpeed = 6f;
+        public const float Accel = 0.05f;
+        public const float MaxSpeed = 12f;
+
+        // ジャンプ
+        public const float Gravity = 30f;
+        public const float JumpVelocity = 11f;
+        public const float JumpBufferTime = 0.1f;  // 先行入力を覚えておく時間(MOVE-07)
+        public const float CoyoteTime = 0.08f;     // 足場から落ちた後もジャンプできる時間(MOVE-08)
+
+        // プレイヤーの当たり判定
+        public const float PlayerHalfWidth = 0.25f;
+        public const float PlayerHeight = 1.5f;
+        public const float FallLimit = -1.5f;
+
+        // タイムゲージ
+        public const int GaugeMax = 3;
+        public const int GaugeStart = 1;
+        public const int CoinsPerGauge = 10;
+
+        // ミス・無敵
+        public const float InvincibleTime = 1f;
+        public const float MissWaitTime = 2f;
+
+        // コース生成
+        public const float ChunkLength = 16f;
+        public const int SafeChunks = 2;     // 最初の何チャンクを障害物なしにするか
+        public const int AdFirstChunk = 8;   // AD 壁が初登場するチャンク
+        public const int AdGroupSize = 10;   // AD 壁はこのチャンク数ごとに1回
+        public const float GroundDepth = 20f;  // 縦長画面でカメラを引いても地面の下が途切れない深さ
+
+        // 画面(02_design「画面の配置(カメラ)」)
+        public const float ViewAheadSeconds = 1.2f; // 前方に見せる距離 = 速度 × この秒数
+        public const float ViewBehind = 2.5f;       // プレイヤーの後方に見せる距離
+        public const float ViewBelow = 1.5f;        // 地面より下に見せる距離
+        public const float ViewAbove = 6f;          // 地面より上に見せる距離
+        public const float GroundScreenY = 0.25f;   // 地面の高さ(画面下端=0, 上端=1)
+        public const float AdWarningSeconds = 2.5f;
+
+        // 入力
+        public const float DoubleTapTime = 0.3f;
+
+        // 主人公の描画(02_design 6.5)
+        public const int BoilFps = 8;              // 線のゆらぎを描き直す回数(回/秒)
+        public const float WobbleAmp = 0.012f;     // 線のゆらぎの大きさ
+        public const float RunCycleRate = 1.2f;    // 走りのサイクルの速さ(速度 1 あたり rad)
+        public const float PoseBlendRate = 20f;    // ポーズの補間の速さ
+        public const int ScarfSegments = 7;        // マフラーの点の数
+        public const float BlinkPerSecond = 3f;    // 無敵中の点滅の回数(A11Y-03 の上限)
+
+        // ページめくり演出(02_design 6.6)
+        public const int FlipPageCount = 1;            // めくれるページ数(直前の画面の1枚だけ)
+        public const float FlipEffectDuration = 0.4f;  // 演出の長さ。この間ゲームを止める(FLOW-07)
+        public const float FlipPageTime = 0.4f;        // 1枚がめくれる時間(1枚のときは演出の長さと同じ)
+        public const float CurlRadiusRatio = 0.06f;    // ページが丸まる半径(画面の長い辺に対する割合)
+        public const float SeekTextTime = 0.6f;        // 「+10秒」が消えるまでの時間
+    }
+}

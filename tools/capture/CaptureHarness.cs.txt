@@ -1,0 +1,75 @@
+using System.IO;
+using System.Reflection;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace SkipRun.EditorTools
+{
+    // tools/capture/capture_page_flip.sh が、複製したプロジェクトにだけ入れて使う(本体の Assets には置かない)。
+    // ページめくり演出を、実際の Unity の描画で時間ごとに PNG に書き出す
+    public static class CaptureHarness
+    {
+        public static void Run()
+        {
+            string outDir = System.Environment.GetEnvironmentVariable("CAPTURE_OUT") ?? "capture";
+            Directory.CreateDirectory(outDir);
+            try
+            {
+                var rt = new RenderTexture(540, 960, 24);
+                var cam = new GameObject("Cam").AddComponent<Camera>();
+                cam.orthographic = true;
+                cam.orthographicSize = 5f;
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = new Color(0.55f, 0.8f, 0.55f);
+                cam.transform.position = new Vector3(0, 0, -10);
+                cam.targetTexture = rt;
+
+                var canvasGo = new GameObject("Canvas", typeof(RectTransform));
+                var canvas = canvasGo.AddComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = cam;
+                canvas.planeDistance = 1f;
+                var scaler = canvasGo.AddComponent<CanvasScaler>();
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1080, 1920);
+                scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+
+                var effect = PageFlipEffect.Create((RectTransform)canvasGo.transform);
+
+                // 1枚目の絵(直前の画面のつもり):赤い格子
+                var snap = new Texture2D(64, 64);
+                for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
+                    snap.SetPixel(x, y, (x / 8 + y / 8) % 2 == 0 ? new Color(0.9f, 0.4f, 0.4f) : new Color(1f, 0.85f, 0.85f));
+                snap.Apply();
+
+                string side = System.Environment.GetEnvironmentVariable("CAPTURE_SIDE") ?? "Right";
+                effect.Play(side == "Left" ? Side.Left : Side.Right, snap);
+
+                var elapsed = typeof(PageFlipEffect).GetField("elapsed", BindingFlags.NonPublic | BindingFlags.Instance);
+                var update = typeof(PageFlipEffect).GetMethod("Update", BindingFlags.NonPublic | BindingFlags.Instance);
+                var tex = new Texture2D(540, 960, TextureFormat.RGB24, false);
+                int frame = 0;
+                for (float t = 0f; t <= 0.62f; t += 0.04f, frame++)
+                {
+                    elapsed.SetValue(effect, t);
+                    update.Invoke(effect, null);
+                    Canvas.ForceUpdateCanvases();
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    tex.ReadPixels(new Rect(0, 0, 540, 960), 0, 0);
+                    tex.Apply();
+                    RenderTexture.active = null;
+                    File.WriteAllBytes(Path.Combine(outDir, $"{side}_{frame:00}_{t:0.00}.png"), tex.EncodeToPNG());
+                }
+                Debug.Log("[Capture] done " + frame);
+                EditorApplication.Exit(0);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+                EditorApplication.Exit(1);
+            }
+        }
+    }
+}

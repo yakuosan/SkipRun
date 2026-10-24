@@ -1,0 +1,305 @@
+# 02 設計
+
+## 1. 全体構成
+
+シーンには「カメラ」と「GameManager」の2つしかありません。残りのオブジェクトはすべて実行時にコードで作ります。
+
+```
+Assets/_Project/Scripts/
+├─ GameManager.cs       … 部品の組み立てと表示の更新(ルールは持たない)
+├─ RunRules.cs          … ルール:時間・ゲージ・コイン・ミス・スコア・状態遷移(純粋ロジック)
+├─ Timeline.cs          … 再生時間 t → 距離・速度(純粋関数)
+├─ Course.cs            … シードからのコース生成と当たり判定(純粋ロジック)
+├─ PlayerController.cs  … ジャンプ・落下(純粋ロジック)
+├─ TapInput.cs          … TapDetector(ダブルタップ判定、純粋ロジック)と TapInput(マウス・キーの読み取り)
+├─ CameraFraming.cs     … 画面比率と速度からカメラの範囲を決める(純粋ロジック)
+├─ Texts.cs             … 文言(英日)と言語の決定。文言表と一致することをテストで確認
+├─ SaveData.cs          … ベストの保存
+├─ PaperBackground.cs   … ノートの罫線(表示専用)
+├─ CourseView.cs        … コースの描画(表示専用)
+├─ FlipRig.cs / FlipPoses.cs / PencilLine.cs … 主人公の骨格・ポーズ・鉛筆の線(純粋ロジック)
+├─ FlipView.cs          … 主人公の描画(表示専用)
+├─ GameUI.cs            … UI の構築と表示(表示専用)
+├─ Shapes.cs            … 図形スプライト・フォント・色
+├─ Tuning.cs            … パラメータ
+├─ SkipRun.asmdef
+└─ Editor/SkipRunSetup.cs … メニュー「SkipRun > Setup Project」(SkipRun.Editor.asmdef)
+
+Assets/_Project/Tests/EditMode/ … EditMode テスト(SkipRun.Tests.EditMode.asmdef)
+Assets/_Project/Tests/PlayMode/ … PlayMode のスモークテスト(SkipRun.Tests.PlayMode.asmdef)。GameManager.InputOverride で自動操作する
+tools/test-runner/              … Unity 外でテストを回す簡易ランナー
+```
+
+### 方針
+- **ロジックと表示を分ける**。ロジック(Timeline / Course / PlayerController / ルール)は MonoBehaviour にせず、Unity を起動しなくてもテストできるようにする(NFR-07)。
+- **位置は時間から計算する**。プレイヤーの横位置を毎フレーム積み上げず、常に `x = D(t)` で求める。スキップと巻き戻しは `t` を変えるだけで済む。
+- **コースは決定論的に作る**。チャンクごとに `(シード, チャンク番号)` から乱数を初期化するので、どの順で生成しても同じ形になる。
+
+## 2. 状態遷移
+
+```mermaid
+stateDiagram-v2
+    [*] --> Title
+    Title --> Running: タップ
+    Running --> Running: 右ダブルタップ & ゲージ≥1 / スキップ
+    Running --> Miss: 障害物に接触 / 落下
+    Miss --> Running: 左ダブルタップ & ゲージ≥1 / 巻き戻し
+    Miss --> GameOver: 猶予切れ
+    GameOver --> Running: 0.6秒後にタップ / 新しいコース
+```
+
+| 状態 | t が進むか | 受け付ける入力 |
+|---|---|---|
+| Title | 進まない | タップ → Running |
+| Running | 進む | タップ(ジャンプ)、右ダブルタップ(スキップ) |
+| Miss | 進まない | 左ダブルタップ(巻き戻し) |
+| GameOver | 進まない | タップ(`GameOverInputDelay` 後) |
+
+## 3. 時間と移動
+
+### 速度と距離
+`T* = (MaxSpeed − BaseSpeed) / Accel`(現在値では 120 秒)
+
+- 速度:`v(t) = min(BaseSpeed + Accel·t, MaxSpeed)`
+- 距離:
+  - `t ≤ T*`:`D(t) = BaseSpeed·t + ½·Accel·t²`
+  - `t > T*`:`D(t) = D(T*) + MaxSpeed·(t − T*)`
+- 距離から速度(コース生成用):`v(x) = min(√(BaseSpeed² + 2·Accel·x), MaxSpeed)`
+
+### ジャンプ
+- 滞空時間 `2·JumpVelocity / Gravity` ≈ 0.733 秒、最高到達点 `JumpVelocity² / (2·Gravity)` ≈ 2.02
+- 横に進む距離 = 速度 × 0.733(速度6で約4.4、速度12で約8.8)
+
+### スコア(SCORE-01)
+- `bestTimeInRun = max(bestTimeInRun, t)` を、毎フレームの `t` 更新後とスキップ直後に行う
+- ゲームオーバー時のスコアは `bestTimeInRun`。HUD の時間とシークバーは現在の `t`(再生位置)を表示する
+
+### 先行入力とコヨーテタイム(MOVE-07, MOVE-08、PlayerController)
+- `TryJump`:接地中、またはコヨーテの残り時間がある間はジャンプする。それ以外は先行入力の残り時間を `JumpBufferTime` にして false を返す
+- `Step`:先行入力とコヨーテの残り時間を dt ずつ減らす。地面がなくなって接地をやめたときだけ、コヨーテの残り時間を `CoyoteTime` にする(ジャンプしたときは 0)。着地した瞬間に先行入力が残っていれば、その場でジャンプする
+- `ResetAt`(スキップ・巻き戻し・ラン開始)で両方とも 0 に戻す
+
+### 1フレームの処理順(Running)
+1. 右ダブルタップ かつ ゲージ≥1 → スキップして、このフレームは終わり
+2. タップ → ジャンプを試す
+3. `t += dt`、無敵タイマーとスキップポーズのタイマーを減らす
+4. 縦の動きを更新する(無敵中は「地面あり」として扱う)
+5. コインを取得する
+6. 落下判定 → 接触判定(無敵中は接触判定をしない)→ 当たればミス
+
+## 4. コース生成
+
+### チャンク
+- 長さ `ChunkLength`(16)。番号 `i` のチャンクは `[16i, 16i+16)` の範囲
+- 乱数のシード:`seed * 486187739 + i * 16777619`(オーバーフローは無視)
+- アイテムの ID:`i * 1000 + 連番`(コインの取得済み管理に使う)
+
+### 通常チャンクの生成手順
+1. `difficulty = clamp01((i − SafeChunks) / 40)`
+2. カーソル `x` をチャンクの先頭に置き、以下を繰り返す:
+   - `gap = v(x) × 乱数[0.9, 1.6 − 0.5·difficulty]`
+   - 35% で穴(幅 `乱数[1.5, 1.5 + 1.5·difficulty]`)、それ以外はブロック(幅 0.8)
+   - `x + gap + 幅 > チャンク末尾 − 1` なら終わり
+   - 55% で、gap の中央にコインを3〜5枚並べる(高さ 0.8、間隔 0.7)
+   - ブロックの高さは 50% ずつで 0.8 か 1.3。ブロックの場合、30% でその上(高さ + 1.0)にコインを1枚置く
+
+### AD 壁のチャンク
+- `rel = i − AdFirstChunk`、`group = rel / AdGroupSize`
+- `group` から作った乱数で 0〜3 を選び、`rel % AdGroupSize` と一致したチャンクを AD チャンクにする
+- 隣り合う AD 壁の間は、最低でも `AdGroupSize − 3` = 7 チャンク空く
+- AD チャンクには、中央に幅 1.2・高さ 30 の壁だけを置く
+
+### ボーナス区間(AD チャンクの直前、COURSE-11)
+- `IsAdChunk(i + 1)` が真のチャンク `i` をボーナス区間にする
+- 障害物・穴は置かない。チャンクの中央に、高さ 0.8・間隔 0.7 でコインを `CoinsPerGauge` 枚並べる(全長 6.3)
+- 高さ 0.8 は、地面を走っているときの当たり判定 `[0, 1.5]` に入る。ジャンプの頂点付近(y ≈ 2.0)では取れない
+- コイン数は常に `CoinsPerGauge` 未満なので、10枚取れば必ずしきい値を1回越え、ゲージが最大でない限り1つ増える
+- `AdFirstChunk − 1` = 7 ≥ `SafeChunks` なので、安全チャンクとは重ならない
+
+## 5. 当たり判定
+
+| 対象 | 形 |
+|---|---|
+| プレイヤー | 横 `x ± PlayerHalfWidth`(0.25)、縦 `[y, y + PlayerHeight]`(1.5) |
+| ブロック / AD 壁 | 横 `[X, X+幅]`、縦 `[0, 高さ]`。横が重なり、かつ `y < 高さ` なら接触 |
+| 地面 | 足の左右(`x ± PlayerHalfWidth × 0.6`)のどちらかが穴の外なら地面あり |
+| コイン | 横 `|コインの中心 − x| < PlayerHalfWidth + 0.3`、縦 `[y − 0.3, y + PlayerHeight + 0.3]` |
+
+## 6. 画面
+
+### 画面の配置(カメラ)(NFR-03, VISUAL-06)
+カメラは平行投影。画面比率 `aspect`(幅 / 高さ)と今の速度 `v` から、毎フレーム次のように決める(`CameraFraming.Compute`):
+
+1. 必要な幅 `needW = ViewBehind + v × ViewAheadSeconds`
+2. 必要な高さ `needH = max((ViewBelow) / GroundScreenY, ViewAbove / (1 − GroundScreenY))`
+   - 地面を下から `GroundScreenY` の位置に置いたとき、下に `ViewBelow`、上に `ViewAbove` が収まる高さ
+3. `halfH = max(needH, needW / aspect) / 2` → `orthographicSize = halfH`
+4. カメラの左端 = プレイヤーの x − `ViewBehind`。`camX = x − ViewBehind + halfH × aspect`
+5. `camY = halfH × (1 − 2 × GroundScreenY)`(地面 y=0 が下から `GroundScreenY` の位置に来る)
+
+| 比率 | 速度6 のとき見える高さ | 速度12 のとき見える高さ |
+|---|---|---|
+| 9:32(とても縦長) | 34.5 | 60.1 |
+| 9:16(スマホ縦) | 17.2 | 30.0 |
+| 16:9(横長) | 8.0(高さの条件で決まる) | 9.5 |
+| 32:9 | 8.0(高さの条件で決まる) | 8.0(高さの条件で決まる) |
+
+縦長の画面ほどカメラが引くのでキャラクターは小さくなるが、反応に必要な前方の距離は、どの比率でも同じになる(公平さを優先)。
+
+- 画面外の左右 2 unit までのチャンクだけを生成し、外れたら破棄する
+- 描画順(sortingOrder):ブロック / AD 壁 / コイン 5〜6 → 棒人間 10 → 地面 20〜21(穴に落ちた棒人間が地面の後ろに隠れる)
+- UI:Screen Space Overlay、基準解像度 1080×1920、拡大縮小は `Expand`(1080×1920 の範囲が必ず画面に収まる。UI-11)。UI は画面の四隅と中央に固定する
+
+### 日本語表示とフォント(UI-09, UI-10)
+- フォント:Klee One SemiBold(OFL 1.1。予約フォント名の指定なし → サブセット化して同梱してよい)
+- 元のフォント:`tools/fonts/source/KleeOne-SemiBold.ttf`(約 8.9 MB)。`Assets` の外に置き、ビルドには入れない。ライセンス文 `OFL.txt` も同じ場所に置く
+- サブセット:`tools/fonts/build_font.sh` を実行すると、`Texts.cs` の全文字列の文字 + ASCII の表示可能文字(0x20〜0x7E)だけを含む `Assets/_Project/Resources/Fonts/FlipRunFont.ttf` を作る。ライセンス文を `Assets/_Project/Resources/Fonts/OFL.txt` にコピーする
+- 読み込み:`Shapes.Font` が `Resources.Load<Font>("Fonts/FlipRunFont")` で読む。見つからなければ Unity 標準フォントで代用し、警告を出す
+- テスト(`FontTests`):①`Texts` の英日すべての文字と、時間表示に使う数字・記号がフォントに含まれる ②フォントは 512 KiB 未満(ST-3.2)
+- 文言を変えたら `build_font.sh` を実行する。忘れると①のテストが失敗する
+- 「AD」の文字(TextMesh)も同じフォントを使う
+- 言語:Playables では `getLanguage` の結果を `Texts.FromLanguageTag` に渡して決める(T-30)。それまでは英語。エディタでは GameManager の `editorLanguage` で日本語の表示を確認できる
+
+## 6.5 主人公の描画(VISUAL-01, 02, 09〜11)
+
+| ファイル | 役割 | 種類 |
+|---|---|---|
+| `FlipRig.cs` | 寸法とポーズ(関節の角度)から関節の位置を求める。`tools/art/flip_sheet.py` と同じ計算 | 純粋ロジック |
+| `FlipPoses.cs` | 5つのポーズの角度と、走りのサイクル(位相 φ から角度を計算)、ポーズの補間 | 純粋ロジック |
+| `PencilLine.cs` | 折れ線を、鉛筆らしく揺らしてなめらかにした点列にする | 純粋ロジック |
+| `FlipView.cs` | LineRenderer で線を描き、毎フレーム関節を更新する(StickFigure を置き換え) | 表示 |
+
+### 関節の計算(FlipRig)
+- 角度は度。手足は「0 = 真下、プラス = 前(右)」、体の傾き lean は「プラス = 前傾」
+- 足:ひざ = 腰 + 太もも × dir(太もも角)、足先 = ひざ + すね × dir(太もも角 + すね角)
+- 腕:肩 = 腰 + (胴 − 0.06) × up(lean)、ひじ = 肩 + 上腕 × dir(上腕角 + lean)、手 = ひじ + 前腕 × dir(上腕角 + 前腕角 + lean)
+- 低いほうの足先が y = 0(根元の位置)に来るように全体を上下させる。実際の高さ(ジャンプ)は PlayerController の y で決まる
+
+### 走りのサイクル(FlipPoses.Run(φ))
+- 手前の足:太もも = 15 + 45·sin φ、すね = −20 − 60·max(0, −sin φ)(後ろに振ったときにひざを曲げる)
+- 奥の足:φ + π で同じ式
+- 腕は足と逆に振る:手前の腕の上腕 = 5 − 50·sin φ、奥の腕 = 5 + 50·sin φ、前腕 = 70
+- φ は 1 秒あたり「走る速度 × `RunCycleRate`(1.2)」ラジアン進む
+- 体の傾きは 14 度
+
+### ポーズの補間
+- 各角度を、目標の角度へ毎フレーム `1 − exp(−PoseBlendRate × dt)`(PoseBlendRate = 20)の割合で近づける
+
+### 鉛筆の線(PencilLine)
+- 線の両端の間を 0.1 unit ごとに区切った点を、垂直・水平にそれぞれ ±`WobbleAmp`(0.012)の範囲でずらす(両端は半分)
+- ずらし量は「線の番号・点の番号・コマ番号」から作るハッシュで決める(乱数の状態を持たない)。コマ番号 = floor(時刻 × `BoilFps`)
+- 隣り合う点の中点を通る二次ベジェで、1区間あたり4点に細かくしてなめらかにする
+- 太い線の上に、太さ 35%・不透明度 30% の細い線を少しずらして重ね、鉛筆のかすれを出す
+
+### マフラー
+- 首から後ろに `ScarfSegments`(7)点。走る・ジャンプ・スキップ・待機の4つの形を、ポーズに応じた重みで混ぜる
+- たなびきの波は時刻で動かす(1秒あたり 10 ラジアン)
+- 蛍光ピンク(不透明度 90%)の太い線(0.1)の上に、鉛筆の細い線を重ねる
+
+### 描画順(sortingOrder)
+奥の手足 9 → マフラー 10 → 胴・手前の手足 12 → 頭の塗り(紙の色)12 → 頭の線 13 → 顔 14。地面(20)より奥なので、穴に落ちると地面に隠れる
+
+## 6.6 ページめくり演出(UI-06, FLOW-07)
+
+| ファイル | 役割 | 種類 |
+|---|---|---|
+| `PageFlip.cs` | 各ページがいつめくれ始め、どこまでめくれたかを時間から計算する | 純粋ロジック |
+| `PageCurl.cs` | 折り目の位置から、ページ上の各点が丸まった後どこに来るかを計算する(ページカール) | 純粋ロジック |
+| `PageCurlGraphic.cs` | 1枚のページの表面・裏面・影を UI のメッシュとして描く | 表示 |
+| `PageFlipEffect.cs` | ページの重なりと、めくり終わった後の「+10秒」の表示 | 表示 |
+
+### タイミング
+- めくれるのは直前の画面の1枚だけ(`FlipPageCount` = 1)。演出の開始と同時に動き始め、`FlipEffectDuration`(0.4秒)でめくれ終わる
+- 複数枚にする場合(`FlipPageCount` > 1)は、ページ i(0 = いちばん上)が `i × 間隔` に動き始め、`FlipPageTime` でめくれ終わる。間隔 = (`FlipEffectDuration` − `FlipPageTime`) / (`FlipPageCount` − 1)。1枚のときは `FlipPageTime` = `FlipEffectDuration`
+- 1枚の中では、折り目の動きを smoothstep でなめらかに加速・減速させる
+
+### ページカール(PageCurl)
+紙を半径 R の円筒に巻きつけるようにめくる。
+- 折り目は直線で、その法線 n はめくる角の向き(スキップ:右下 n ∝ (1, −0.35)、巻き戻し:左下 n ∝ (−1, −0.35))
+- 点 p の、折り目からの距離 d = (p − F)·n(F は折り目上の点、`fold` = F·n)
+  - d ≤ 0:そのまま(平らな表面)
+  - 0 < d < πR:円筒に巻きつく。角度 a = d / R、新しい距離 d' = R·sin a。a < π/2 は表面、a ≥ π/2 は裏面
+  - d ≥ πR:裏返って平らに重なる。d' = −(d − πR)(裏面)
+  - 新しい位置 = p + (d' − d)·n
+- R = 画面の長い辺 × 0.06
+- 折り目 `fold` は、ページのいちばん n 寄りの角(めくる角)から始まり、すべてが画面の外へ出るまで(いちばん反対側の角 − πR − R)動く
+
+### 描き方(PageCurlGraphic)
+- ページを 32 × 18 のマス目に分け、各点にページカールを適用する
+- 三角形ごとに、頂点の角度 a の平均が π/2 未満なら表面、以上なら裏面として、別々のメッシュに振り分ける(裏面を上に重ねる)
+- 表面:ページの絵(1枚目は直前の画面、2枚目以降は白紙)。丸まるほど暗くする(明るさ 1 → 0.75)
+- 裏面:罫線がうっすら透けた紙。丸まりの頂点(a ≈ π/2)を明るく、平らに重なった部分(a = π)は少し暗く(0.9)して円筒らしく見せる
+- 影:めくれて見えるようになった下のページの上に、丸まりの外側(折り目 + R)から幅 R × 2.5 で、濃さ 0.3 → 0 のぼかした帯を、折り目と平行に描く
+
+### めくれるページ
+- スキップ・巻き戻しが起きた瞬間に、カメラを一度だけ RenderTexture に描かせて、直前の画面をページの絵にする(UI は含まない)
+- ページの下には、スキップ・巻き戻しを反映した新しい場面がそのまま見える
+- ページは HUD より奥に置く。めくっている間も、時間やゲージが変わるのが見える
+
+### ゲームを止める(FLOW-07)
+- `RunRules` に「止める残り時間」を持たせ、スキップ・巻き戻しのときに `FlipEffectDuration` にする。残っている間の `Update` は、時間を減らすだけで何もしない
+
+## 7. パラメータ一覧
+
+`Assets/_Project/Scripts/Tuning.cs` が正です。この表と食い違ったら、どちらかを直します。
+
+| 名前 | 値 | 単位 | 説明 |
+|---|---|---|---|
+| SkipSeconds | 10 | 秒 | スキップ / 巻き戻しで動く時間 |
+| BaseSpeed | 6 | unit/秒 | 開始時の速度 |
+| Accel | 0.05 | unit/秒² | 加速度 |
+| MaxSpeed | 12 | unit/秒 | 最高速度 |
+| Gravity | 30 | unit/秒² | 重力 |
+| JumpVelocity | 11 | unit/秒 | ジャンプの初速 |
+| JumpBufferTime | 0.1 | 秒 | 先行入力を覚えておく時間 |
+| CoyoteTime | 0.08 | 秒 | 足場から落ちた後もジャンプできる時間 |
+| PlayerHalfWidth | 0.25 | unit | 当たり判定の半幅 |
+| PlayerHeight | 1.5 | unit | 当たり判定の高さ |
+| FallLimit | −1.5 | unit | これより下でミス |
+| GaugeMax | 3 | 個 | ゲージの最大 |
+| GaugeStart | 1 | 個 | 開始時のゲージ |
+| CoinsPerGauge | 10 | 枚 | ゲージ1つに必要なコイン |
+| InvincibleTime | 1 | 秒 | スキップ / 巻き戻し後の無敵時間 |
+| MissWaitTime | 2 | 秒 | 巻き戻しの猶予 |
+| ChunkLength | 16 | unit | チャンクの長さ |
+| SafeChunks | 2 | 個 | 障害物を置かない最初のチャンク数 |
+| AdFirstChunk | 8 | 番目 | AD 壁が初めて出うるチャンク |
+| AdGroupSize | 10 | 個 | AD 壁を1つ置くチャンクのまとまり |
+| GroundDepth | 20 | unit | 地面の描画の厚み(9:32 で最も引いたときも画面の下端まで届く) |
+| ViewAheadSeconds | 1.2 | 秒 | 前方に見せる距離(速度 × この秒数) |
+| ViewBehind | 2.5 | unit | プレイヤーの後方に見せる距離 |
+| ViewBelow | 1.5 | unit | 地面より下に見せる距離 |
+| ViewAbove | 6 | unit | 地面より上に見せる距離 |
+| GroundScreenY | 0.25 | 割合 | 地面の画面上の縦位置 |
+| AdWarningSeconds | 2.5 | 秒 | AD 壁の警告を出し始める時間 |
+| DoubleTapTime | 0.3 | 秒 | ダブルタップとみなす間隔 |
+| BoilFps | 8 | 回/秒 | 線のゆらぎを描き直す回数 |
+| WobbleAmp | 0.012 | unit | 線のゆらぎの大きさ |
+| RunCycleRate | 1.2 | rad/unit | 走りのサイクルの速さ(速度 1 あたり) |
+| PoseBlendRate | 20 | 1/秒 | ポーズの補間の速さ |
+| ScarfSegments | 7 | 点 | マフラーの点の数 |
+| BlinkPerSecond | 3 | 回/秒 | 無敵中の点滅の回数(A11Y-03 の上限) |
+| FlipPageCount | 1 | 枚 | ページめくり演出でめくれるページ数 |
+| FlipEffectDuration | 0.4 | 秒 | ページめくり演出の長さ(この間ゲームを止める) |
+| FlipPageTime | 0.4 | 秒 | 1枚がめくれるのにかかる時間(1枚のときは演出の長さと同じ) |
+| CurlRadiusRatio | 0.06 | 割合 | ページが丸まる円筒の半径(画面の長い辺に対する割合) |
+| SeekTextTime | 0.6 | 秒 | 「+10秒」の表示がフェードアウトするまでの時間 |
+| SkipPoseTime | 0.35 | 秒 | スキップポーズの長さ(RunRules 内) |
+| GameOverInputDelay | 0.6 | 秒 | 結果画面で入力を受け付けない時間(RunRules 内) |
+| NoGaugeMissTime | 0.8 | 秒 | ゲージ0でミスしたときの表示時間(RunRules 内) |
+
+## 8. テスト方針
+
+### テストの種類
+| 種類 | 対象 | 方法 |
+|---|---|---|
+| EditMode テスト | Timeline、Course、PlayerController、ルール、入力判定 | Unity Test Framework。Test Runner で数秒で回る |
+| 描画の確認 | 演出の見た目(ページめくりなど) | `tools/capture/capture_page_flip.sh`:プロジェクトを複製し、バッチモードの Unity で実際に描画して、時間ごとのコマを画像に並べる。開いている Unity には触れない |
+| 目視確認 | 見た目・演出・手触り | `03_tasks.md` の確認チェックリストに沿って Play で確認 |
+| 実機確認 | iPhone の Safari での動作・性能 | WebGL ビルドを公開して確認 |
+
+### テストのための設計変更(T-10, T-14, T-15 で実施済み。4 は未実施)
+1. **アセンブリを分ける**:`Scripts/SkipRun.asmdef`(本体)、`Scripts/Editor/SkipRun.Editor.asmdef`(エディタ専用)、`Tests/EditMode/SkipRun.Tests.EditMode.asmdef`(テスト)
+2. **ルールを `RunRules` クラスに切り出す**:今 GameManager にある「t・ゲージ・コイン・無敵・状態遷移」を、MonoBehaviour ではない純粋なクラスに移す。GameManager は入力を渡して表示を更新するだけにする。SKIP / REWIND / GAUGE / MISS / SCORE の要件は、このクラスに対してテストする。
+3. **入力判定を時刻の注入で分ける**:`TapInput` の判定部分を `TapDetector.Register(time, side)` のような形にし、`UnityEngine.Input` を読む部分と分ける。INPUT-02〜04 をテストできるようにする。
+4. **保存先を差し替えられるようにする**:`ISaveStore` を作り、PlayerPrefs 版と Playables 版を切り替える(YT-05)。
