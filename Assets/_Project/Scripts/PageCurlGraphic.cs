@@ -20,14 +20,17 @@ namespace SkipRun
         Layer layer;
         Texture texture;
         bool fromRight;
+        float radiusRatio = Tuning.CurlRadiusRatio;
         float progress = 1f;
         readonly float[] angles = new float[(Columns + 1) * (Rows + 1)];
 
         public override Texture mainTexture => texture != null ? texture : s_WhiteTexture;
 
-        public void Setup(Layer pageLayer, Texture pageTexture, bool curlFromRight)
+        // radius:丸まりの半径(画面の長い辺に対する割合)。ミス画面の小さなめくれでは小さくする
+        public void Setup(Layer pageLayer, Texture pageTexture, bool curlFromRight, float radius = Tuning.CurlRadiusRatio)
         {
             layer = pageLayer;
+            radiusRatio = radius;
             texture = pageTexture;
             fromRight = curlFromRight;
             progress = 0f;
@@ -50,7 +53,7 @@ namespace SkipRun
 
             var rect = GetPixelAdjustedRect();
             var n = PageCurl.Normal(fromRight);
-            float radius = Mathf.Max(rect.width, rect.height) * Tuning.CurlRadiusRatio;
+            float radius = Mathf.Max(rect.width, rect.height) * radiusRatio;
             float fold = PageCurl.FoldOffset(rect, n, radius, PageFlip.Ease(progress));
 
             if (layer == Layer.Shadow) BuildShadow(vh, rect, n, fold, radius);

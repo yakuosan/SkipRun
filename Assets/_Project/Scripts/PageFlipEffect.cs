@@ -134,7 +134,7 @@ namespace SkipRun
         }
 
         // ノートの白紙のページ(紙の色、罫線、左の余白線)。裏面は少し暗い紙に罫線がうっすら透ける
-        static Texture2D CreatePage(bool back)
+        public static Texture2D CreatePage(bool back)
         {
             const int width = 256, height = 512, ruleSpacing = 24, marginX = 30;
             var tex = new Texture2D(width, height, TextureFormat.RGBA32, false)

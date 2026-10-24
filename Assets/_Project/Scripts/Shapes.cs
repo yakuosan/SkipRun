@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace SkipRun
 {
-    // 05_world_and_art の「3. 配色」。UI の色(SeekRed など)は T-43 で見直す
+    // 05_world_and_art の「3. 配色」
     public static class Palette
     {
         public static readonly Color Paper = Hex(0xFBF7EE);       // 紙
@@ -15,7 +15,6 @@ namespace SkipRun
         public static readonly Color Ad = Hex(0xFFB347);          // 蛍光オレンジ:付せん
         public static readonly Color GaugeOn = Hex(0x7EE0B5);     // 蛍光ミント
         public static readonly Color SkipBlue = Hex(0x6EC6FF);    // 蛍光ブルー:スキップ
-        public static readonly Color SeekRed = new Color(1f, 0.15f, 0.2f);
 
         static Color Hex(int rgb) => new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f);
     }

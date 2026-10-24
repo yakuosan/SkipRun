@@ -26,7 +26,7 @@ namespace SkipRun
             { "TXT-20", ("Rewind?", "巻き戻す?") },
             { "TXT-21", ("Double-tap left to go back 10s", "左側をダブルタップで10秒戻る") },
             { "TXT-22", ("No gauge...", "ゲージがない…") },
-            { "TXT-30", ("GAME OVER", "ゲームオーバー") },
+            { "TXT-30", ("THE END", "おしまい") },
             { "TXT-31", ("TIME {0}", "タイム {0}") },
             { "TXT-32", ("BEST {0}", "ベスト {0}") },
             { "TXT-33", ("NEW BEST!", "ベスト更新!") },

@@ -145,5 +145,88 @@ namespace SkipRun.EditorTools
                 EditorApplication.Exit(1);
             }
         }
+
+        // UI の各画面(プレイ中の HUD・タイトル・ミス・ゲージ0のミス・結果)を、ゲーム画面の上に重ねて描く
+        public static void RunUi()
+        {
+            string outDir = System.Environment.GetEnvironmentVariable("CAPTURE_OUT") ?? "capture";
+            Directory.CreateDirectory(outDir);
+            try
+            {
+                var course = new Course(42);
+                float x = Tuning.ChunkLength * 2f + 4f;
+                var states = new[] { "hud", "title", "miss", "nogauge", "result" };
+                foreach (var lang in new[] { Language.English, Language.Japanese })
+                {
+                    Texts.Current = lang;
+                    foreach (var size in new[] { (w: 540, h: 960, name: "portrait"), (w: 960, h: 540, name: "landscape") })
+                    {
+                        foreach (var state in states)
+                        {
+                            if (lang == Language.Japanese && size.name == "landscape") continue;
+                            var rt = new RenderTexture(size.w, size.h, 24);
+                            var cam = new GameObject("Cam").AddComponent<Camera>();
+                            cam.orthographic = true;
+                            cam.clearFlags = CameraClearFlags.SolidColor;
+                            cam.backgroundColor = Palette.Paper;
+                            cam.targetTexture = rt;
+                            var frame = CameraFraming.Compute(x, (float)size.w / size.h, 8f);
+                            cam.orthographicSize = frame.HalfHeight;
+                            cam.transform.position = new Vector3(frame.CenterX, frame.CenterY, -10f);
+
+                            var paper = new GameObject("Paper").AddComponent<PaperBackground>();
+                            paper.Refresh(frame);
+                            var view = new GameObject("Course").AddComponent<CourseView>();
+                            view.Init(course, _ => false);
+                            view.Refresh(frame.Left - 2f, frame.Right + 2f, 0.01f);
+                            var flip = new GameObject("Player").AddComponent<FlipView>();
+                            typeof(FlipView).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(flip, null);
+                            var pose = state == "title" ? FlipPoseKind.Idle : state == "hud" ? FlipPoseKind.Run : FlipPoseKind.Miss;
+                            for (int i = 0; i < 30; i++) flip.Animate(1f / 30f, pose, 8f, false, 0.01f);
+                            flip.transform.position = new Vector3(x, 0f, 0f);
+
+                            var uiGo = new GameObject("UI", typeof(RectTransform));
+                            var ui = uiGo.AddComponent<GameUI>();
+                            typeof(GameUI).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ui, null);
+                            var canvas = uiGo.GetComponent<Canvas>();
+                            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                            canvas.worldCamera = cam;
+                            canvas.planeDistance = 1f;
+                            // 本番(Screen Space Overlay)と同じく、UI をゲームの絵より必ず手前に描く
+                            canvas.sortingOrder = 1000;
+                            typeof(CanvasScaler).GetMethod("Handle", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(uiGo.GetComponent<CanvasScaler>(), null);
+                            Canvas.ForceUpdateCanvases();
+
+                            ui.ShowTitle(state == "title");
+                            ui.SetHud(state == "title" ? 0f : 42.3f, 75f, 2, 4, adAhead: state == "hud");
+                            if (state == "miss") ui.ShowMiss(true);
+                            if (state == "nogauge") ui.ShowMiss(false);
+                            if (state == "miss") ui.SetMissTimer(0.6f);
+                            if (state == "result") ui.ShowGameOver(64.2f, 75f, false);
+                            typeof(GameUI).GetMethod("Update", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ui, null);
+                            Canvas.ForceUpdateCanvases();
+
+                            cam.Render();
+                            RenderTexture.active = rt;
+                            var tex = new Texture2D(size.w, size.h, TextureFormat.RGB24, false);
+                            tex.ReadPixels(new Rect(0, 0, size.w, size.h), 0, 0);
+                            tex.Apply();
+                            RenderTexture.active = null;
+                            File.WriteAllBytes(Path.Combine(outDir, $"{lang}_{size.name}_{System.Array.IndexOf(states, state)}_{state}.png"), tex.EncodeToPNG());
+
+                            foreach (var go in new[] { cam.gameObject, paper.gameObject, view.gameObject, flip.gameObject, uiGo })
+                                Object.DestroyImmediate(go);
+                        }
+                    }
+                }
+                Debug.Log("[Capture] ui done");
+                EditorApplication.Exit(0);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+                EditorApplication.Exit(1);
+            }
+        }
     }
 }

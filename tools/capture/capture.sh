@@ -2,11 +2,12 @@
 # 実際の Unity の描画で、見た目を画像にする(開いている Unity には触れない)。
 # プロジェクトを一時フォルダに複製(APFS のクローンなので一瞬・容量もほぼ使わない)し、
 # バッチモードの Unity で描画して、コマを1枚の画像に並べる。
-#   使い方: tools/capture/capture.sh <page-flip|course> [出力フォルダ(省略時は tools/capture/out)]
+#   使い方: tools/capture/capture.sh <page-flip|course|ui> [出力フォルダ(省略時は tools/capture/out)]
 #     page-flip:スキップ・巻き戻しのページめくり演出を 0.04 秒ごとに
 #     course   :コースの絵と主人公を、縦長・横長の画面で(線の揺れの2コマ分)
+#     ui       :UI の各画面(HUD・タイトル・ミス・ゲージ0のミス・結果)を英語と日本語で
 set -e
-MODE=${1:?page-flip か course を指定する}
+MODE=${1:?page-flip / course / ui のどれかを指定する}
 D=$(cd $(dirname $0) && pwd); P=$(cd $D/../.. && pwd)
 OUT=${2:-$D/out}; CLONE=${CAPTURE_CLONE:-${TMPDIR:-/tmp}/flip-run-capture-clone}
 UNITY=/Applications/Unity/Hub/Editor/2022.3.62f3/Unity.app/Contents/MacOS/Unity
@@ -37,5 +38,10 @@ case $MODE in
     (cd "$OUT/course" && swift "$D/sheet.swift" "$OUT/sheet_course_portrait.png" 4 0.6 *_portrait_0.png \
       && swift "$D/sheet.swift" "$OUT/sheet_course_landscape.png" 2 0.6 *_landscape_0.png)
     echo "$OUT/sheet_course_portrait.png"; echo "$OUT/sheet_course_landscape.png" ;;
-  *) echo "page-flip か course を指定する"; exit 1 ;;
+  ui)
+    run ui RunUi
+    (cd "$OUT/ui" && swift "$D/sheet.swift" "$OUT/sheet_ui_portrait.png" 5 0.5 English_portrait_*.png Japanese_portrait_*.png \
+      && swift "$D/sheet.swift" "$OUT/sheet_ui_landscape.png" 3 0.5 English_landscape_*.png)
+    echo "$OUT/sheet_ui_portrait.png"; echo "$OUT/sheet_ui_landscape.png" ;;
+  *) echo "page-flip / course / ui のどれかを指定する"; exit 1 ;;
 esac
