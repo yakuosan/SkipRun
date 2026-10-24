@@ -35,6 +35,11 @@ Unity 2022.3.62f3 / WebGL の2Dエンドレスランナー。YouTube Playables �
 - 自作の UI 部品(Graphic を継承したクラス)には `[RequireComponent(typeof(CanvasRenderer))]` を付ける。付けないと何も描かれない(`UiComponentTests` が確認する)。
 - `Text` は Klee One の行の高さが大きいので `verticalOverflow = Overflow` にする。枠に収まらないと文字が丸ごと消える。
 
+## WebGL ビルド
+
+- `tools/build_webgl.sh` で、開いている Unity に触れずに `Builds/WebGL` にビルドする(Unity のメニュー「SkipRun > Build WebGL」でも同じ)。最後にファイルの大きさが出るので、NFR-06(読み込み 15 MiB 未満、1ファイル 30 MiB 未満)と比べる。
+- 動作確認は `.claude/launch.json` の `webgl-build`(ローカルのサーバー)で開く。
+
 ## 見た目の確認
 
 - 演出など見た目の変更は、ロジックのテストとコンパイルだけでは確かめられない(実際に、ページが1枚も描かれていない不具合を見逃した)。

@@ -327,6 +327,15 @@ stateDiagram-v2
 ### ゲームを止める(FLOW-07)
 - `RunRules` に「止める残り時間」を持たせ、スキップ・巻き戻しのときに `FlipEffectDuration` にする。残っている間の `Update` は、時間を減らすだけで何もしない
 
+## 6.7 WebGL のページ(NFR-11, NFR-12)
+
+- テンプレート:`Assets/WebGLTemplates/FlipRun/index.html`。ビルドの設定で `PROJECT:FlipRun` を選ぶ(`SkipRunBuild` が設定する)
+- キャンバスは `position: fixed` でウィンドウ全体に広げる。Unity はキャンバスの大きさに合わせて描画の解像度を変えるので、サイズ変更にそのまま追従する
+- 描画の解像度は、端末の画素密度(devicePixelRatio)を最大 2 に抑える(高密度の端末での負荷を下げる)
+- 背景は紙の色(#FBF7EE)。読み込み中は画面の下寄りに、鉛筆色の枠の細いバーを出し、読み込みの進み具合で塗る。読み込みが終わったら消す
+- ページの拡大縮小とスクロールを止め(viewport の設定、`touch-action: none`)、長押しの文字選択も止める
+- `PlayerSettings.WebGL.dataCaching` は false(NFR-12)
+
 ## 7. パラメータ一覧
 
 `Assets/_Project/Scripts/Tuning.cs` が正です。この表と食い違ったら、どちらかを直します。

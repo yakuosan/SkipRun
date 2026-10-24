@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- 拡大縮小を止め、ゲームの画面をウィンドウいっぱいに表示する(NFR-11、02_design 6.7) -->
+  <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <style>
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #FBF7EE; touch-action: none;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    }
+    #unity-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #FBF7EE; outline: none; }
+    /* 読み込み中:鉛筆色の枠の細いバー */
+    #loading { position: fixed; left: 50%; bottom: 22%; transform: translateX(-50%) rotate(-1deg);
+      width: min(60vw, 320px); height: 8px; border: 2px solid #3A3A44; border-radius: 5px; }
+    #loading-fill { width: 0; height: 100%; background: #3A3A44; border-radius: 3px; transition: width 0.1s; }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="loading"><div id="loading-fill"></div></div>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script>
+    var loading = document.querySelector("#loading");
+    var fill = document.querySelector("#loading-fill");
+    var config = {
+      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_WASM
+      codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if MEMORY_FILENAME
+      memoryUrl: "Build/{{{ MEMORY_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+      symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      // 高密度の端末で描画が重くならないよう、画素密度は最大 2 にする
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+    };
+    createUnityInstance(document.querySelector("#unity-canvas"), config, function (progress) {
+      fill.style.width = (100 * progress) + "%";
+    }).then(function () {
+      loading.remove();
+    }).catch(function (message) {
+      console.error(message);
+    });
+  </script>
+</body>
+</html>

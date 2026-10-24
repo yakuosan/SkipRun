@@ -77,7 +77,9 @@
 | ID | タスク | 要件 | 状態 |
 |---|---|---|---|
 | T-20 | 効果音と BGM | SOUND-01〜03 | ⬜ |
-| T-22 | WebGL ビルドを itch.io / unityroom で公開し、iPhone の Safari で確認する | NFR-01〜04 | ⬜ |
+| T-22 | WebGL ビルドを作り(`tools/build_webgl.sh`)、サイズと読み込みを測る。itch.io / unityroom で公開し、iPhone の Safari で確認する(ビルドとサイズの計測、PC のブラウザでの動作確認は済み。公開と iPhone の確認が残り) | NFR-01〜04, NFR-06, NFR-08 | 🟡 |
+| T-22b | ウィンドウいっぱいに表示する WebGL テンプレート、データキャッシュの停止 | NFR-11, NFR-12 | 🧪 |
+| T-22c | 横長の画面で HUD の文字が小さすぎる(基準解像度 1080×1920 に合わせて縮むため)。横長のときの UI の大きさを見直す | A11Y-04, NFR-03 | ⬜ |
 | T-23 | 難易度の調整(パラメータ表の更新) | COURSE, GAUGE | ⬜ |
 
 ## フェーズ 5:YouTube Playables 対応(開発者として承認された後)
@@ -88,6 +90,8 @@
 | T-31 | firstFrameReady / gameReady | YT-01, YT-02 | ⬜ |
 | T-32 | 一時停止 / 再開と音声の ON/OFF | YT-03, YT-04 | ⬜ |
 | T-33 | saveData / loadData と sendScore | YT-05, YT-06 | ⬜ |
+| T-34 | YouTube のボタンと重ならないよう HUD の位置を調整する(リスク R6) | DE-6.4 | ⬜ |
+| T-35 | Esc キーの既定の動作を止めていないか確かめる(Unity の WebGL はキーボード入力を取り込む設定が既定で有効) | DE-2.7 | ⬜ |
 
 ---
 
