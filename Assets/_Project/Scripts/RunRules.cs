@@ -43,6 +43,12 @@ namespace SkipRun
         public event Action Missed;
         public event Action GameEnded;
 
+        // 演出用の出来事(FX)。判定には使わない
+        public event Action Jumped;
+        public event Action Landed;
+        public event Action<Vector2> CoinPicked;  // 取ったコインの位置
+        public event Action<int> GaugeFilled;     // 増えた後のゲージの数
+
         public RunRules(float best, Func<int> nextSeed)
         {
             Best = best;
@@ -97,6 +103,7 @@ namespace SkipRun
                 Skip();
                 return;
             }
+            int jumps = Player.JumpCount, lands = Player.LandCount;
             if (input.Tap) Player.TryJump();
 
             Time += dt;
@@ -107,6 +114,8 @@ namespace SkipRun
             float x = PlayerX;
             // 無敵中は穴の上でも地面があることにする(スキップ先が穴でも落ちない)
             Player.Step(dt, Invincible || Course.HasGround(x, Tuning.PlayerHalfWidth * 0.6f));
+            if (Player.LandCount != lands) Landed?.Invoke();
+            if (Player.JumpCount != jumps) Jumped?.Invoke();
             CollectCoins(x);
 
             if (Player.Y < Tuning.FallLimit || (!Invincible && Course.HitsObstacle(x, Player.Y)))
@@ -181,27 +190,28 @@ namespace SkipRun
 
                 collectedCoins.Add(item.Id);
                 int gauge = Gauge, coins = Coins;
-                ApplyCoin(ref gauge, ref coins);
+                bool filled = ApplyCoin(ref gauge, ref coins);
                 Gauge = gauge;
                 Coins = coins;
                 CoinCollected?.Invoke(item.Id);
+                CoinPicked?.Invoke(new Vector2(item.X + item.Width * 0.5f, item.Y));
+                if (filled) GaugeFilled?.Invoke(Gauge);
             }
         }
 
-        // コイン1枚ぶんのゲージ計算(GAUGE-03, GAUGE-04)
-        public static void ApplyCoin(ref int gauge, ref int coins)
+        // コイン1枚ぶんのゲージ計算(GAUGE-03, GAUGE-04)。ゲージが増えたら true
+        public static bool ApplyCoin(ref int gauge, ref int coins)
         {
             coins++;
-            if (coins < Tuning.CoinsPerGauge) return;
+            if (coins < Tuning.CoinsPerGauge) return false;
             if (gauge < Tuning.GaugeMax)
             {
                 gauge++;
                 coins = 0;
+                return true;
             }
-            else
-            {
-                coins = Tuning.CoinsPerGauge;
-            }
+            coins = Tuning.CoinsPerGauge;
+            return false;
         }
     }
 }

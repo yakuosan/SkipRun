@@ -63,5 +63,11 @@ namespace SkipRun
         public const float FlipPageTime = 0.4f;        // 1枚がめくれる時間(1枚のときは演出の長さと同じ)
         public const float CurlRadiusRatio = 0.06f;    // ページが丸まる半径(画面の長い辺に対する割合)
         public const float SeekTextTime = 0.6f;        // 「+10秒」が消えるまでの時間
+
+        // 手触りの演出(02_design 6.59)
+        public const float SquashTime = 0.15f;         // ジャンプ・着地の伸び縮みが元に戻る時間
+        public const float ShakeAmplitude = 0.15f;     // ミスの画面の揺れの大きさ
+        public const float ShakeTime = 0.25f;          // ミスの画面の揺れが収まる時間
+        public const float MissPanelDelay = 0.15f;     // ミス画面が出るまでの間
     }
 }

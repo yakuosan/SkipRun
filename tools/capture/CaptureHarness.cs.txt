@@ -228,5 +228,99 @@ namespace SkipRun.EditorTools
                 EditorApplication.Exit(1);
             }
         }
+
+        // 手触りの演出(FX)を、始まって少したった瞬間で止めて描く
+        public static void RunFx()
+        {
+            string outDir = System.Environment.GetEnvironmentVariable("CAPTURE_OUT") ?? "capture";
+            Directory.CreateDirectory(outDir);
+            try
+            {
+                var course = new Course(42);
+                float x = Tuning.ChunkLength * 2f + 4f;
+                var shots = new[] { "a_land", "b_jump", "c_coin", "d_gauge_pop", "e_result_drop", "f_new_best" };
+                foreach (var shot in shots)
+                {
+                    const int w = 540, h = 960;
+                    var rt = new RenderTexture(w, h, 24);
+                    var cam = new GameObject("Cam").AddComponent<Camera>();
+                    cam.orthographic = true;
+                    cam.clearFlags = CameraClearFlags.SolidColor;
+                    cam.backgroundColor = Palette.Paper;
+                    cam.targetTexture = rt;
+                    var frame = CameraFraming.Compute(x, (float)w / h, 8f);
+                    // 演出が見やすいよう、主人公のまわりを寄りで写す
+                    cam.orthographicSize = 2.2f;
+                    cam.transform.position = new Vector3(x + 0.5f, 1.2f, -10f);
+                    frame = new CameraFrame { CenterX = x + 0.5f, CenterY = 1.2f, HalfHeight = 2.2f, HalfWidth = 2.2f * w / h };
+
+                    var paper = new GameObject("Paper").AddComponent<PaperBackground>();
+                    paper.Refresh(frame);
+                    var view = new GameObject("Course").AddComponent<CourseView>();
+                    view.Init(course, _ => false);
+                    view.Refresh(frame.Left - 2f, frame.Right + 2f, 0.01f);
+                    var flip = new GameObject("Player").AddComponent<FlipView>();
+                    typeof(FlipView).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(flip, null);
+                    var fx = new GameObject("Fx").AddComponent<FxView>();
+                    typeof(FxView).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(fx, null);
+
+                    var pose = shot == "b_jump" ? FlipPoseKind.Jump : FlipPoseKind.Run;
+                    for (int i = 0; i < 30; i++) flip.Animate(1f / 30f, pose, 8f, false, 0.01f);
+                    float y = shot == "b_jump" ? 0.5f : 0f;
+                    flip.transform.position = new Vector3(x, y, 0f);
+                    if (shot == "a_land") flip.transform.localScale = new Vector3(FxMath.Squash(0.03f, 1.15f), FxMath.Squash(0.03f, 0.8f), 1f);
+                    if (shot == "b_jump") flip.transform.localScale = new Vector3(FxMath.Squash(0.03f, 0.9f), FxMath.Squash(0.03f, 1.15f), 1f);
+                    if (shot == "a_land") fx.LandDust(new Vector2(x, 0f), 0f);
+                    if (shot == "b_jump") fx.JumpMarks(new Vector2(x, 0f), 0f);
+                    if (shot == "c_coin") fx.CoinBurst(new Vector2(x + 0.6f, 1.2f), 0f);
+                    fx.Tick(shot == "c_coin" ? 0.1f : 0.06f);
+
+                    GameObject uiGo = null;
+                    if (shot.StartsWith("d") || shot.StartsWith("e") || shot.StartsWith("f"))
+                    {
+                        uiGo = new GameObject("UI", typeof(RectTransform));
+                        var ui = uiGo.AddComponent<GameUI>();
+                        typeof(GameUI).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ui, null);
+                        var canvas = uiGo.GetComponent<Canvas>();
+                        canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                        canvas.worldCamera = cam;
+                        canvas.planeDistance = 1f;
+                        canvas.sortingOrder = 1000;
+                        typeof(CanvasScaler).GetMethod("Handle", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(uiGo.GetComponent<CanvasScaler>(), null);
+                        Canvas.ForceUpdateCanvases();
+                        ui.ShowTitle(false);
+                        ui.SetHud(42.3f, 75f, 3, 0, false);
+                        float now = Time.unscaledTime;
+                        var flags = BindingFlags.NonPublic | BindingFlags.Instance;
+                        if (shot == "d_gauge_pop")
+                        {
+                            ((float[])typeof(GameUI).GetField("gaugePopAt", flags).GetValue(ui))[2] = now - 0.12f;
+                            typeof(GameUI).GetField("coinPopAt", flags).SetValue(ui, now - 0.04f);
+                        }
+                        if (shot == "e_result_drop") { ui.ShowGameOver(64.2f, 75f, false); typeof(GameUI).GetField("resultAt", flags).SetValue(ui, now - 0.08f); }
+                        if (shot == "f_new_best") { ui.ShowGameOver(80.4f, 80.4f, true); typeof(GameUI).GetField("resultAt", flags).SetValue(ui, now - 0.75f); }
+                        typeof(GameUI).GetMethod("Update", flags).Invoke(ui, null);
+                        Canvas.ForceUpdateCanvases();
+                    }
+
+                    cam.Render();
+                    RenderTexture.active = rt;
+                    var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+                    tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                    tex.Apply();
+                    RenderTexture.active = null;
+                    File.WriteAllBytes(Path.Combine(outDir, $"{shot}.png"), tex.EncodeToPNG());
+                    foreach (var go in new[] { cam.gameObject, paper.gameObject, view.gameObject, flip.gameObject, fx.gameObject, uiGo })
+                        if (go != null) Object.DestroyImmediate(go);
+                }
+                Debug.Log("[Capture] fx done");
+                EditorApplication.Exit(0);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+                EditorApplication.Exit(1);
+            }
+        }
     }
 }

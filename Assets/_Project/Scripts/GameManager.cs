@@ -20,7 +20,13 @@ namespace SkipRun
         PaperBackground paper;
         FlipView figure;
         GameUI ui;
+        FxView fx;
         RenderTexture snapshot;
+
+        // 手触りの演出(FX)。見た目だけで、判定には使わない(FX-08)
+        float squashStart = -99f, squashX = 1f, squashY = 1f;
+        float shakeStart = -99f;
+        float missPanelAt = -1f;
 
         void Awake()
         {
@@ -42,6 +48,7 @@ namespace SkipRun
             paper = new GameObject("Paper").AddComponent<PaperBackground>();
             courseView = new GameObject("Course").AddComponent<CourseView>();
             figure = new GameObject("Player").AddComponent<FlipView>();
+            fx = new GameObject("Fx").AddComponent<FxView>();
             ui = new GameObject("UI", typeof(RectTransform)).AddComponent<GameUI>();
 
             rules = new RunRules(SaveData.LoadBest(), () => Random.Range(int.MinValue, int.MaxValue));
@@ -49,12 +56,35 @@ namespace SkipRun
             rules.CoinCollected += courseView.HideCoin;
             rules.Seeked += side =>
             {
+                missPanelAt = -1f;
                 ui.HideMiss();
                 ui.PlayPageFlip(side, CaptureScreen());
             };
-            rules.Missed += () => ui.ShowMiss(rules.Gauge > 0);
+            rules.Missed += () =>
+            {
+                // 当たった瞬間が見えるよう、画面を揺らしてから少し遅れてミス画面を出す(FX-05)
+                shakeStart = Time.time;
+                missPanelAt = Time.unscaledTime + Tuning.MissPanelDelay;
+            };
+            rules.Jumped += () =>
+            {
+                fx.JumpMarks(new Vector2(rules.PlayerX, rules.Player.Y), Time.time);
+                StartSquash(0.9f, 1.15f);
+            };
+            rules.Landed += () =>
+            {
+                fx.LandDust(new Vector2(rules.PlayerX, 0f), Time.time);
+                StartSquash(1.15f, 0.8f);
+            };
+            rules.CoinPicked += position =>
+            {
+                fx.CoinBurst(position, Time.time);
+                ui.PopCoin();
+            };
+            rules.GaugeFilled += gauge => ui.PopGauge(gauge - 1);
             rules.GameEnded += () =>
             {
+                missPanelAt = -1f;
                 ui.HideMiss();
                 if (rules.IsNewBest) SaveData.SaveBest(rules.Best);
                 ui.ShowGameOver(rules.Score, rules.Best, rules.IsNewBest);
@@ -73,9 +103,21 @@ namespace SkipRun
             rules.Update(dt, InputOverride != null ? InputOverride() : input.Poll());
             if (previous == RunState.Title && rules.State == RunState.Running) ui.ShowTitle(false);
             if (previous == RunState.GameOver && rules.State == RunState.Running) ui.HideGameOver();
+            if (missPanelAt >= 0f && Time.unscaledTime >= missPanelAt)
+            {
+                missPanelAt = -1f;
+                if (rules.State == RunState.Miss) ui.ShowMiss(rules.Gauge > 0);
+            }
             if (rules.State == RunState.Miss && rules.Gauge > 0) ui.SetMissTimer(rules.MissTimeRatio);
 
             UpdateView(dt);
+        }
+
+        void StartSquash(float scaleX, float scaleY)
+        {
+            squashStart = Time.time;
+            squashX = scaleX;
+            squashY = scaleY;
         }
 
         // 直前の画面を、ページめくり演出の1枚目のページにする(UI は含まない)。
@@ -116,11 +158,16 @@ namespace SkipRun
             else pose = FlipPoseKind.Run;
             float runSpeed = running ? Timeline.Speed(rules.Time) : 0f;
             figure.Animate(dt, pose, runSpeed, running && rules.Invincible, Time.time);
+            // ジャンプ・着地の伸び縮み。足元を中心に伸び縮みさせる(FX-01, FX-02)
+            float squashT = Time.time - squashStart;
+            figure.transform.localScale = new Vector3(FxMath.Squash(squashT, squashX), FxMath.Squash(squashT, squashY), 1f);
+            fx.Tick(Time.time);
 
             // 画面比率は毎フレーム読み直すので、ウィンドウのサイズが変わっても次のフレームで追従する
             var frame = CameraFraming.Compute(x, cam.aspect, Timeline.Speed(rules.Time));
             cam.orthographicSize = frame.HalfHeight;
-            cam.transform.position = new Vector3(frame.CenterX, frame.CenterY, -10f);
+            var shake = FxMath.Shake(Time.time - shakeStart, 7);
+            cam.transform.position = new Vector3(frame.CenterX + shake.x, frame.CenterY + shake.y, -10f);
             courseView.Refresh(frame.Left - 2f, frame.Right + 2f, Time.time);
             paper.Refresh(frame);
 

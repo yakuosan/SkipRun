@@ -9,7 +9,7 @@ namespace SkipRun.Tests.PlayMode
     // 例外やエラーログが出ると、Test Framework がテストを自動で失敗にする
     public class SmokeTests
     {
-        static readonly string[] CreatedObjects = { "GameManager", "Main Camera", "Paper", "Course", "Player", "UI" };
+        static readonly string[] CreatedObjects = { "GameManager", "Main Camera", "Paper", "Course", "Player", "Fx", "UI" };
 
         int frame;
 

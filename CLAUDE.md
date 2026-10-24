@@ -38,4 +38,4 @@ Unity 2022.3.62f3 / WebGL の2Dエンドレスランナー。YouTube Playables �
 ## 見た目の確認
 
 - 演出など見た目の変更は、ロジックのテストとコンパイルだけでは確かめられない(実際に、ページが1枚も描かれていない不具合を見逃した)。
-- `tools/capture/capture.sh page-flip`(ページめくり)/ `course`(コースの絵と主人公、縦長・横長)/ `ui`(UI の各画面、英日)でバッチモードの Unity に実際に描画させ、出てきた画像を見てから「できた」と報告する。新しい見た目を作ったら、`tools/capture/CaptureHarness.cs.txt` に描画の手順を足して同じように確認する。
+- `tools/capture/capture.sh page-flip`(ページめくり)/ `course`(コースの絵と主人公、縦長・横長)/ `ui`(UI の各画面、英日)/ `fx`(手触りの演出の途中の瞬間)でバッチモードの Unity に実際に描画させ、出てきた画像を見てから「できた」と報告する。新しい見た目を作ったら、`tools/capture/CaptureHarness.cs.txt` に描画の手順を足して同じように確認する。

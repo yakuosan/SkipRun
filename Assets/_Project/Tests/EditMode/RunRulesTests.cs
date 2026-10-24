@@ -430,5 +430,53 @@ namespace SkipRun.Tests
             Assert.That(rules.IsNewBest, Is.False);
             Assert.That(rules.Best, Is.EqualTo(9999f));
         }
+
+        // ---------- FX 用の出来事の知らせ ----------
+
+        [Test]
+        public void FX_01_接地からのジャンプを知らせる()
+        {
+            var rules = Running();
+            int jumped = 0;
+            rules.Jumped += () => jumped++;
+            rules.Update(Dt, Tap);
+            Assert.That(jumped, Is.EqualTo(1));
+            rules.Update(Dt, Tap); // 空中で押してもジャンプしない
+            Assert.That(jumped, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FX_02_着地を知らせる()
+        {
+            var rules = Running();
+            int landed = 0;
+            rules.Landed += () => landed++;
+            rules.Update(Dt, Tap);
+            for (int i = 0; i < 60 && landed == 0; i++) rules.Update(Dt, None);
+            Assert.That(landed, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FX_02_スキップの位置合わせは着地として知らせない()
+        {
+            var rules = Running();
+            int landed = 0;
+            rules.Landed += () => landed++;
+            rules.Update(Dt, Tap);
+            rules.Update(Dt, None);
+            rules.Update(Dt, SkipInput);
+            Assert.That(landed, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void FX_04_ゲージが増えたかを返す()
+        {
+            int gauge = 0, coins = Tuning.CoinsPerGauge - 2;
+            Assert.That(RunRules.ApplyCoin(ref gauge, ref coins), Is.False);
+            Assert.That(RunRules.ApplyCoin(ref gauge, ref coins), Is.True);
+            gauge = Tuning.GaugeMax;
+            coins = Tuning.CoinsPerGauge - 1;
+            Assert.That(RunRules.ApplyCoin(ref gauge, ref coins), Is.False, "最大のときは増えない");
+        }
     }
 }

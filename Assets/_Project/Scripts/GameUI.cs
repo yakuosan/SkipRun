@@ -25,6 +25,17 @@ namespace SkipRun
         bool missCanRewind;
         int nextLineId = 5000;
 
+        // 手触りの演出(FX-03, 04, 06, 07)
+        const float CoinPopTime = 0.2f, GaugePopTime = 0.3f, CardSettleTime = 0.35f, HanamaruTime = 0.6f;
+        static readonly Color[] ConfettiColors = { Palette.Coin, Palette.Block, Palette.GaugeOn, Palette.SkipBlue, Palette.Ad };
+        RectTransform[] gaugeCells;
+        float[] gaugePopAt;
+        float coinPopAt = -99f, resultAt = -99f;
+        bool newBestShown;
+        RectTransform resultCard;
+        UIPencilLine hanamaru;
+        Image[] confetti;
+
         void Awake()
         {
             var canvas = gameObject.AddComponent<Canvas>();
@@ -58,6 +69,8 @@ namespace SkipRun
 
             // AD 警告の付せんは点滅させず、小さく揺らす(UI-04、A11Y-03)
             adNote.localRotation = Quaternion.Euler(0f, 0f, 45f + AdWiggleDegrees * Mathf.Sin(t * AdWiggleHz * Mathf.PI * 2f));
+
+            AnimateFx(t);
 
             // ミス画面の左下の角がゆっくりめくれかける(UI-07)
             if (missPanel.activeSelf && missCanRewind)
@@ -121,11 +134,23 @@ namespace SkipRun
         public void ShowGameOver(float time, float best, bool newBest)
         {
             gameOverPanel.SetActive(true);
+            resultAt = Time.unscaledTime;
+            newBestShown = newBest;
+            hanamaru.gameObject.SetActive(newBest);
+            hanamaru.SetDrawRatio(0f);
+            foreach (var c in confetti) c.gameObject.SetActive(newBest);
             resultText.text = Texts.Format("TXT-31", FormatTime(time)) + "\n" +
                               (newBest ? Texts.Get("TXT-33") : Texts.Format("TXT-32", FormatTime(best)));
         }
 
         public void HideGameOver() => gameOverPanel.SetActive(false);
+
+        public void PopCoin() => coinPopAt = Time.unscaledTime;
+
+        public void PopGauge(int index)
+        {
+            if (index >= 0 && index < gaugePopAt.Length) gaugePopAt[index] = Time.unscaledTime;
+        }
 
         public void PlayPageFlip(Side side, Texture snapshot) => pageFlip.Play(side, snapshot);
 
@@ -149,10 +174,15 @@ namespace SkipRun
             Place(gaugeLabel.rectTransform, new Vector2(1f, 1f), new Vector2(-48f, -36f), new Vector2(300f, 50f));
             gaugeFull = new GameObject[Tuning.GaugeMax];
             gaugeEmpty = new GameObject[Tuning.GaugeMax];
+            gaugeCells = new RectTransform[Tuning.GaugeMax];
+            gaugePopAt = new float[Tuning.GaugeMax];
             for (int i = 0; i < Tuning.GaugeMax; i++)
             {
+                // 弾ませるときに中心で大きさが変わるよう、ピボットを中心にする
                 var cell = NewRect("GaugeCell", root);
-                Place(cell, new Vector2(1f, 1f), new Vector2(-48f - (Tuning.GaugeMax - 1 - i) * 90f, -92f), new Vector2(72f, 72f));
+                Place(cell, new Vector2(1f, 1f), new Vector2(-48f - (Tuning.GaugeMax - 1 - i) * 90f - 36f, -92f - 36f), new Vector2(72f, 72f), Center);
+                gaugeCells[i] = cell;
+                gaugePopAt[i] = -99f;
                 gaugeFull[i] = BuildDogEar(cell, folded: true);
                 gaugeEmpty[i] = BuildDogEar(cell, folded: false);
             }
@@ -275,12 +305,70 @@ namespace SkipRun
             gameOverPanel = NewPanel(root, WithAlpha(Palette.Paper, 0.35f));
             // パラパラ漫画の最後のページ(UI-08)
             var card = BuildCard(gameOverPanel.transform, new Vector2(860f, 820f), -2f);
+            resultCard = card;
             Place(NewText(card, Texts.Get("TXT-30"), 130, TextAnchor.MiddleCenter).rectTransform, Center, new Vector2(0f, 250f), new Vector2(820f, 170f), Center);
+            // ベスト更新の花丸:2行目(TXT-33)のまわりに蛍光ピンクのうずまき(FX-07)。文字の奥に描く
+            var hanamaruRect = NewRect("Hanamaru", card);
+            Place(hanamaruRect, Center, new Vector2(0f, -28f), Vector2.zero, Center);
+            var spiral = new List<Vector2>();
+            const float turns = 4f * Mathf.PI + 0.6f;
+            for (float a = 0f; a <= turns; a += 0.2f)
+            {
+                float r = (1f + 0.08f * Mathf.Sin(8f * a)) * (1f + 0.05f * a / turns);
+                spiral.Add(new Vector2(Mathf.Cos(a) * 230f * r, Mathf.Sin(a) * 52f * r));
+            }
+            hanamaru = NewLine(hanamaruRect, spiral, 7f);
+            hanamaru.color = WithAlpha(Palette.Block, 0.9f);
+            hanamaru.gameObject.SetActive(false);
             resultText = NewText(card, "", 60, TextAnchor.MiddleCenter);
             Place(resultText.rectTransform, Center, new Vector2(0f, 20f), new Vector2(820f, 200f), Center);
             tapToReplay = NewText(card, Texts.Get("TXT-34"), 58, TextAnchor.MiddleCenter);
             Place(tapToReplay.rectTransform, Center, new Vector2(0f, -270f), new Vector2(820f, 90f), Center);
+
+            // ベスト更新の紙の切れはし(FX-07)
+            confetti = new Image[12];
+            for (int i = 0; i < confetti.Length; i++)
+            {
+                confetti[i] = NewImage(gameOverPanel.transform, Shapes.Square, ConfettiColors[i % ConfettiColors.Length]);
+                confetti[i].rectTransform.sizeDelta = new Vector2(18f, 26f);
+                confetti[i].gameObject.SetActive(false);
+            }
             gameOverPanel.SetActive(false);
+        }
+
+        void AnimateFx(float now)
+        {
+            // コイン数が一瞬大きくなる(FX-03)
+            coinText.rectTransform.localScale = Vector3.one * FxMath.Decay(now - coinPopAt, CoinPopTime, 1.3f);
+
+            // 新しく溜まったゲージのアイコンが弾む(FX-04)
+            for (int i = 0; i < gaugeCells.Length; i++)
+            {
+                gaugeCells[i].localScale = Vector3.one * FxMath.Pop((now - gaugePopAt[i]) / GaugePopTime, 0.6f);
+            }
+
+            if (!gameOverPanel.activeSelf) return;
+            // 結果のカードが傾いた状態から落ち着く(FX-06)
+            float settle = Mathf.Clamp01((now - resultAt) / CardSettleTime);
+            float ease = 1f - Mathf.Pow(1f - settle, 3f);
+            resultCard.localScale = Vector3.one * Mathf.Lerp(1.1f, 1f, ease);
+            resultCard.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-8f, -2f, ease));
+
+            if (!newBestShown) return;
+            // 花丸を描き、紙の切れはしが舞い落ちる(FX-07)
+            hanamaru.SetDrawRatio((now - resultAt - CardSettleTime) / HanamaruTime);
+            float t = now - resultAt;
+            for (int i = 0; i < confetti.Length; i++)
+            {
+                bool falling = t < FxMath.ConfettiTime;
+                confetti[i].gameObject.SetActive(falling);
+                if (!falling) continue;
+                var p = FxMath.Confetti(i, t, 21);
+                var rt = confetti[i].rectTransform;
+                rt.anchorMin = rt.anchorMax = p;
+                rt.anchoredPosition = Vector2.zero;
+                rt.localRotation = Quaternion.Euler(0f, 0f, t * 240f + i * 37f);
+            }
         }
 
         // 紙のカード:紙の色の四角を鉛筆の枠で囲む。枠は一筆で描いて少し行き過ぎる

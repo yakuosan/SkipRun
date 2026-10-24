@@ -10,6 +10,10 @@ namespace SkipRun
         public float Y { get; private set; }
         public bool Grounded { get; private set; }
 
+        // 演出用:ジャンプ・着地した回数(位置合わせの ResetAt は数えない)
+        public int JumpCount { get; private set; }
+        public int LandCount { get; private set; }
+
         public void ResetAt(float y)
         {
             Y = y;
@@ -54,12 +58,14 @@ namespace SkipRun
             {
                 bool buffered = jumpBufferTimer > 0f;
                 ResetAt(0f);
+                LandCount++;
                 if (buffered) Jump();
             }
         }
 
         void Jump()
         {
+            JumpCount++;
             velocityY = Tuning.JumpVelocity;
             Grounded = false;
             jumpBufferTimer = 0f;
