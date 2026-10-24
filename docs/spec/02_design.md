@@ -336,6 +336,12 @@ stateDiagram-v2
 - ページの拡大縮小とスクロールを止め(viewport の設定、`touch-action: none`)、長押しの文字選択も止める
 - `PlayerSettings.WebGL.dataCaching` は false(NFR-12)
 
+### 配布先ごとのビルド
+| 配布先 | 出力先 | 圧縮形式 | ページ | 作り方 |
+|---|---|---|---|---|
+| YouTube Playables(itch.io でも可) | `Builds/WebGL` | Disabled(Playables の必須要件) | 専用テンプレート(FlipRun) | `tools/build_webgl.sh`、メニュー「SkipRun > Build WebGL」 |
+| unityroom | `Builds/unityroom` | **Gzip**(unityroom の必須要件)。Decompression Fallback はオフ、Development Build はオフ | unityroom が用意するページを使う(`Build` フォルダの4ファイルだけを上げる) | `tools/build_webgl.sh unityroom`、メニュー「SkipRun > Build WebGL (unityroom)」 |
+
 ## 7. パラメータ一覧
 
 `Assets/_Project/Scripts/Tuning.cs` が正です。この表と食い違ったら、どちらかを直します。

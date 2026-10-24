@@ -79,6 +79,7 @@
 | T-20 | 効果音と BGM | SOUND-01〜03 | ⬜ |
 | T-22 | WebGL ビルドを作り(`tools/build_webgl.sh`)、サイズと読み込みを測る。itch.io / unityroom で公開し、iPhone の Safari で確認する(ビルドとサイズの計測、PC のブラウザでの動作確認は済み。公開と iPhone の確認が残り) | NFR-01〜04, NFR-06, NFR-08 | 🟡 |
 | T-22b | ウィンドウいっぱいに表示する WebGL テンプレート、データキャッシュの停止 | NFR-11, NFR-12 | 🧪 |
+| T-22d | unityroom 用のビルド(Gzip)を作れるようにし、unityroom に投稿する | NFR-01, T-46 | ⬜ |
 | T-22c | 横長の画面で HUD の文字が小さすぎる(基準解像度 1080×1920 に合わせて縮むため)。横長のときの UI の大きさを見直す | A11Y-04, NFR-03 | ⬜ |
 | T-23 | 難易度の調整(パラメータ表の更新) | COURSE, GAUGE | ⬜ |
 
