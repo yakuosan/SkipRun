@@ -1,6 +1,6 @@
 #!/bin/zsh
 # コースの難しさを数字で測る(T-23)。ゲームのロジック(Scripts/*.cs)をそのまま使い、Unity を起動せずに動かす
-# 使い方: tools/difficulty/run.sh [ランの数(既定 300)]
+# 使い方: tools/difficulty/run.sh [ランの数(既定 300)] [deaths]
 U=/Applications/Unity/Hub/Editor/2022.3.62f3/Unity.app/Contents
 D=$(cd $(dirname $0) && pwd); P=$D/../..; OUT=$D/out; mkdir -p $OUT
 NET=$U/NetCoreRuntime/shared/Microsoft.NETCore.App/6.0.21

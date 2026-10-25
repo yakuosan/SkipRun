@@ -85,8 +85,17 @@ namespace SkipRun.EditorTools
                 var block = Enumerable.Range(0, 80).SelectMany(i => course.GetChunk(i).Items).First(it => it.Type == ItemType.Block);
                 var hole = Enumerable.Range(0, 80).SelectMany(i => course.GetChunk(i).Items).First(it => it.Type == ItemType.Hole);
                 float wall = ad * Tuning.ChunkLength + Tuning.ChunkLength * 0.5f;
+                // いちばん難しくなった後の、いちばん幅の広い高いブロックと、いちばん広い穴(COURSE-06)
+                float hardX = Timeline.Distance(Tuning.EasyTime + Tuning.RampTime);
+                var late = Enumerable.Range(Course.ChunkIndexAt(hardX), 60).SelectMany(i => course.GetChunk(i).Items).ToList();
+                var wideBlock = late.Where(it => it.Type == ItemType.Block && it.Height > 1f).OrderByDescending(it => it.Width).First();
+                var wideHole = late.Where(it => it.Type == ItemType.Hole).OrderByDescending(it => it.Width).First();
                 var shots = new (string name, float x, int w, int h)[]
                 {
+                    ("e_wideblock_portrait", wideBlock.X - 3f, 540, 960),
+                    ("f_widehole_portrait", wideHole.X - 3f, 540, 960),
+                    ("e_wideblock_landscape", wideBlock.X - 3f, 960, 540),
+                    ("f_widehole_landscape", wideHole.X - 3f, 960, 540),
                     ("a_block_portrait", block.X - 3f, 540, 960),
                     ("b_hole_portrait", hole.X - 3f, 540, 960),
                     ("c_bonus_portrait", (ad - 1) * Tuning.ChunkLength + 3f, 540, 960),
@@ -107,7 +116,7 @@ namespace SkipRun.EditorTools
                         cam.clearFlags = CameraClearFlags.SolidColor;
                         cam.backgroundColor = Palette.Paper;
                         cam.targetTexture = rt;
-                        var frame = CameraFraming.Compute(shot.x, (float)shot.w / shot.h, 8f);
+                        var frame = CameraFraming.Compute(shot.x, (float)shot.w / shot.h, Timeline.SpeedAtDistance(shot.x));
                         cam.orthographicSize = frame.HalfHeight;
                         cam.transform.position = new Vector3(frame.CenterX, frame.CenterY, -10f);
 

@@ -14,6 +14,26 @@ static class Sim
     static void Main(string[] argv)
     {
         int runs = argv.Length > 0 ? int.Parse(argv[0]) : 300;
+        // run.sh 1 deaths:タイミングのずれがないボットが30秒以内に終わったコースを、障害物と猶予つきで書き出す(道具やコースの不具合探し)
+        if (argv.Length > 1 && argv[1] == "deaths")
+        {
+            var rng0 = new Random(1);
+            for (int sd = 5000; sd < 5040; sd++)
+            {
+                var r = PlayOne(sd, 0f, false, rng0);
+                if (r.score >= 30f) continue;
+                var rr = new RunRules(0f, () => sd);
+                float tEnd = r.score;
+                float xEnd = Timeline.Distance(tEnd);
+                Console.WriteLine($"seed {sd}: score {r.score:F2} x={xEnd:F1}");
+                foreach (var it in rr.Course.ItemsInRange(xEnd - 12f, xEnd + 4f).Where(i => i.Type != ItemType.Coin))
+                {
+                    var (a, b) = Window(rr.Course, it);
+                    Console.WriteLine($"   {it.Type} x={it.X:F2} w={it.Width:F2} h={it.Height:F1} t={TimeAt(it.X):F2} win=[{a:F2},{b:F2}]");
+                }
+            }
+            return;
+        }
         Console.WriteLine($"Tuning: 速度 {Tuning.BaseSpeed}→{Tuning.MaxSpeed}(+{Tuning.Accel}/秒、最高速まで {(Tuning.MaxSpeed - Tuning.BaseSpeed) / Tuning.Accel:F0} 秒)、ジャンプ初速 {Tuning.JumpVelocity}、重力 {Tuning.Gravity}");
         AnalyzeCourse(60);
         Console.WriteLine();
@@ -89,30 +109,34 @@ static class Sim
     // 地面にいる状態から、この時刻に押せば障害物を越えられる時刻の範囲 [a, b](フレーム単位)
     static (float, float) Window(Course course, CourseItem item)
     {
-        float start = TimeAt(item.X) - 1.0f, end = TimeAt(item.X + item.Width);
+        // 走り出しは、1秒前か、1つ前の障害物を越えた後の遅いほう
+        float prevEnd = course.ItemsInRange(item.X - 30f, item.X).Where(o => o.Type != ItemType.Coin).Where(o => o.X + o.Width <= item.X).Select(o => o.X + o.Width + Tuning.PlayerHalfWidth).DefaultIfEmpty(0f).Max();
+        float start = Math.Max(TimeAt(prevEnd), TimeAt(item.X) - 1.0f), end = TimeAt(item.X + item.Width);
         float a = float.MaxValue, b = float.MinValue;
         for (float tp = Math.Max(0f, start); tp <= end; tp += Dt)
         {
-            if (!Clears(course, tp, item)) continue;
+            if (!Clears(course, start, tp, item)) continue;
             a = Math.Min(a, tp);
             b = Math.Max(b, tp);
         }
         return b < a ? (1f, 0f) : (a, b + Dt); // 1フレームしか無くても幅は 1 フレーム
     }
 
-    static bool Clears(Course course, float tp, CourseItem item)
+    // start に地面を走っている状態から、ゲームと同じ順番(押す → 時間を進める → 動かす)で tp に押したときに越えられるか
+    static bool Clears(Course course, float start, float tp, CourseItem item)
     {
         var p = new PlayerController();
         p.ResetAt(0f);
-        p.TryJump();
-        float t = tp;
-        for (int i = 0; i < 300; i++)
+        float t = Math.Max(0f, start);
+        bool pressed = false;
+        for (int i = 0; i < 600; i++)
         {
+            if (!pressed && t >= tp - 1e-4f) { p.TryJump(); pressed = true; }
             t += Dt;
             float x = Timeline.Distance(t);
             p.Step(Dt, course.HasGround(x, Tuning.PlayerHalfWidth * 0.6f));
             if (p.Y < Tuning.FallLimit || course.HitsObstacle(x, p.Y)) return false;
-            if (x - Tuning.PlayerHalfWidth > item.X + item.Width && p.Y >= 0f) return true;
+            if (pressed && x - Tuning.PlayerHalfWidth > item.X + item.Width && p.Y >= 0f) return true;
         }
         return false;
     }

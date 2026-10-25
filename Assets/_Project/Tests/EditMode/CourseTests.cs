@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace SkipRun.Tests
 {
-    // 要件 COURSE-01〜11 / 設計 4章「コース生成」、5章「当たり判定」
+    // 要件 COURSE-01〜12 / 設計 4章「コース生成」、5章「当たり判定」
     public class CourseTests
     {
         // 生成はランダムなので、複数のシードと十分なチャンク数で確かめる
@@ -106,17 +106,63 @@ namespace SkipRun.Tests
         // ---------- COURSE-06 大きさ ----------
 
         [Test]
-        public void COURSE_06_ブロックの高さと穴の幅が決まった範囲にある([ValueSource(nameof(Seeds))] int seed)
+        public void COURSE_06_ブロックの高さと幅と穴の幅が決まった範囲にある([ValueSource(nameof(Seeds))] int seed)
         {
             var course = new Course(seed);
             foreach (var block in Items(course, ItemType.Block))
             {
                 Assert.That(block.Height, Is.EqualTo(0.8f).Or.EqualTo(1.3f));
+                Assert.That(block.Width, Is.InRange(0.8f, Tuning.BlockWidthMax + 1e-4f), $"block@{block.X:F1}");
             }
             foreach (var hole in Items(course, ItemType.Hole))
             {
-                Assert.That(hole.Width, Is.InRange(1.5f, 3.0f));
+                float max = System.Math.Max(1.5f, Timeline.SpeedAtDistance(hole.X) * Tuning.HoleAirMax);
+                Assert.That(hole.Width, Is.InRange(1.5f, max + 1e-3f), $"hole@{hole.X:F1}");
             }
+        }
+
+        [Test]
+        public void COURSE_06_難しさはEasyTimeまで0でRampTimeかけて1になる()
+        {
+            Assert.That(Course.Difficulty(0f), Is.EqualTo(0f));
+            Assert.That(Course.Difficulty(Timeline.Distance(Tuning.EasyTime)), Is.EqualTo(0f).Within(1e-3f));
+            Assert.That(Course.Difficulty(Timeline.Distance(Tuning.EasyTime + Tuning.RampTime * 0.5f)), Is.EqualTo(0.5f).Within(1e-3f));
+            Assert.That(Course.Difficulty(Timeline.Distance(Tuning.EasyTime + Tuning.RampTime)), Is.EqualTo(1f).Within(1e-3f));
+            Assert.That(Course.Difficulty(Timeline.Distance(600f)), Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void COURSE_06_序盤は低くて細いブロックと狭い穴だけ([ValueSource(nameof(Seeds))] int seed)
+        {
+            var course = new Course(seed);
+            float easyEnd = Timeline.Distance(Tuning.EasyTime);
+            foreach (var item in Chunks(course).SelectMany(c => c.Items).Where(i => i.X + i.Width <= easyEnd))
+            {
+                if (item.Type == ItemType.Block)
+                {
+                    Assert.That(item.Height, Is.EqualTo(0.8f), $"block@{item.X:F1}");
+                    Assert.That(item.Width, Is.EqualTo(0.8f).Within(1e-4f), $"block@{item.X:F1}");
+                }
+                if (item.Type == ItemType.Hole)
+                {
+                    float max = System.Math.Max(1.5f, Timeline.SpeedAtDistance(item.X) * Tuning.HoleAirMin);
+                    Assert.That(item.Width, Is.LessThanOrEqualTo(max + 1e-3f), $"hole@{item.X:F1}");
+                }
+            }
+        }
+
+        [Test]
+        public void COURSE_06_奥ほど障害物が厳しくなる([ValueSource(nameof(Seeds))] int seed)
+        {
+            // 序盤(EasyTime まで)と、いちばん難しくなった後で、ブロックの幅と高いブロックの割合を比べる
+            var course = new Course(seed);
+            float easyEnd = Timeline.Distance(Tuning.EasyTime), hardStart = Timeline.Distance(Tuning.EasyTime + Tuning.RampTime);
+            var blocks = Chunks(course, 400).SelectMany(c => c.Items).Where(i => i.Type == ItemType.Block).ToList();
+            var early = blocks.Where(b => b.X < easyEnd).ToList();
+            var late = blocks.Where(b => b.X > hardStart).ToList();
+            Assert.That(late.Count, Is.GreaterThan(20), "いちばん難しい区間まで生成できていない");
+            Assert.That(late.Average(b => b.Width), Is.GreaterThan(early.Average(b => b.Width) + 1f));
+            Assert.That(late.Count(b => b.Height > 1f) / (float)late.Count, Is.GreaterThan(0.4f));
         }
 
         // ---------- COURSE-07〜09 AD 壁 ----------
