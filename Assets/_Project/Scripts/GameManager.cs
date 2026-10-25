@@ -63,6 +63,7 @@ namespace SkipRun
             }
             fx = new GameObject("Fx").AddComponent<FxView>();
             audioView = gameObject.AddComponent<AudioView>();
+            var perf = gameObject.AddComponent<PerfMonitor>();
             ui = new GameObject("UI", typeof(RectTransform)).AddComponent<GameUI>();
 
             rules = new RunRules(SaveData.LoadBest(), () => Random.Range(int.MinValue, int.MaxValue));
@@ -139,6 +140,9 @@ namespace SkipRun
             courseView.Init(rules.Course, rules.IsCollected);
             background.Init(rules.Course.Seed);
             ui.ShowTitle(true);
+            // 計測モードの自動プレイ(DEV-03)
+            if (perf.Bot && InputOverride == null) InputOverride = () => AutoPilot.Decide(rules);
+            perf.Context = () => $"state={rules.State} t={rules.Time:F1} chunk={Course.ChunkIndexAt(rules.PlayerX)} freeze={rules.FreezeTimer:F2}";
         }
 
         void Update()

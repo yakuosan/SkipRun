@@ -374,6 +374,19 @@ stateDiagram-v2
 | YouTube Playables(itch.io でも可) | `Builds/WebGL` | Disabled(Playables の必須要件) | 専用テンプレート(FlipRun) | `tools/build_webgl.sh`、メニュー「SkipRun > Build WebGL」 |
 | unityroom | `Builds/unityroom` | **Gzip**(unityroom の必須要件)。Decompression Fallback はオフ、Development Build はオフ | unityroom が用意するページを使う(`Build` フォルダの4ファイルだけを上げる) | `tools/build_webgl.sh unityroom`、メニュー「SkipRun > Build WebGL (unityroom)」 |
 
+## 6.75 性能の計測モード(DEV-01〜03、T-47)
+
+| ファイル | 役割 | 種類 |
+|---|---|---|
+| `FrameStats.cs` | フレームの経過時間を集めて、平均 fps・落ちたフレームの割合(25ms 超)・いちばん遅いフレームを計算する | 純粋ロジック |
+| `AutoPilot.cs` | RunRules の状態から、その瞬間の入力(TapResult)を決める自動プレイ | 純粋ロジック |
+| `PerfMonitor.cs` | 計測モードの切り替え、表示(IMGUI。Unity 組み込みのフォントを使うので、同梱フォントのサブセットに影響しない)、コンソールへの出力 | 表示 |
+| `Plugins/WebGL/Perf.jslib` | `performance.now()`(読み込み開始からの時間)、JS ヒープ(`performance.memory`、Chrome だけ)、WebAssembly のメモリの大きさをブラウザから読む | ブラウザ |
+
+- 読み込み時間:最初のフレーム(タイトル画面が出た時点)の `performance.now()`。ページの読み込み開始(navigation start)からの時間なので、NFR-08 の「読み込み開始から操作できるまで」にあたる
+- 自動プレイ:AD 壁の手前(速度 × 0.8 秒)でゲージがあればスキップ。次の障害物の中央に、ジャンプの滞空時間の半分で着く位置で跳ぶ。ミスしたらゲージがあれば巻き戻す。タイトルとゲームオーバーではタップする
+- エディタやテストでは jslib を呼ばない(WebGL のビルドでだけ使う)
+
 ## 6.8 音(SOUND-01〜06)
 
 | ファイル | 役割 | 種類 |
