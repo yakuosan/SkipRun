@@ -29,6 +29,8 @@ namespace SkipRun
         readonly int seed;
         readonly Dictionary<int, Chunk> chunks = new Dictionary<int, Chunk>();
 
+        public int Seed => seed;
+
         public Course(int seed)
         {
             this.seed = seed;

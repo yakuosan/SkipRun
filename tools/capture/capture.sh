@@ -37,8 +37,8 @@ case $MODE in
     done ;;
   course)
     run course RunCourse
-    (cd "$OUT/course" && swift "$D/sheet.swift" "$OUT/sheet_course_portrait.png" 6 0.6 *_portrait_0.png \
-      && swift "$D/sheet.swift" "$OUT/sheet_course_landscape.png" 3 0.6 *_landscape_0.png)
+    (cd "$OUT/course" && swift "$D/sheet.swift" "$OUT/sheet_course_portrait.png" 7 0.6 *_portrait_0.png \
+      && swift "$D/sheet.swift" "$OUT/sheet_course_landscape.png" 4 0.6 *_landscape_0.png)
     echo "$OUT/sheet_course_portrait.png"; echo "$OUT/sheet_course_landscape.png" ;;
   ui)
     run ui RunUi
