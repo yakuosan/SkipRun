@@ -23,6 +23,8 @@ namespace SkipRun
         FxView fx;
         AudioView audioView;
         RenderTexture snapshot;
+        Tutorial tutorial;
+        bool gaugeToastShown;
 
         // 手触りの演出(FX)。見た目だけで、判定には使わない(FX-08)
         float squashStart = -99f, squashX = 1f, squashY = 1f;
@@ -55,6 +57,8 @@ namespace SkipRun
             ui = new GameObject("UI", typeof(RectTransform)).AddComponent<GameUI>();
 
             rules = new RunRules(SaveData.LoadBest(), () => Random.Range(int.MinValue, int.MaxValue));
+            tutorial = SaveData.LoadTutorial();
+            rules.MissWaitTime = tutorial.MissWaitTime;
             rules.RunStarted += () => courseView.Init(rules.Course, rules.IsCollected);
             rules.CoinCollected += courseView.HideCoin;
             rules.Seeked += side =>
@@ -63,6 +67,8 @@ namespace SkipRun
                 ui.HideMiss();
                 ui.PlayPageFlip(side, CaptureScreen());
                 audioView.Play(side == Side.Right ? Sfx.Skip : Sfx.Rewind);
+                if (side == Side.Right) Learn(ref tutorial.SkipLearned);
+                else Learn(ref tutorial.RewindLearned);
             };
             rules.Missed += () =>
             {
@@ -77,6 +83,7 @@ namespace SkipRun
                 fx.JumpMarks(new Vector2(rules.PlayerX, rules.Player.Y), Time.time);
                 StartSquash(0.9f, 1.15f);
                 audioView.Play(Sfx.Jump);
+                Learn(ref tutorial.JumpLearned);
             };
             rules.Landed += () =>
             {
@@ -94,6 +101,12 @@ namespace SkipRun
             {
                 ui.PopGauge(gauge - 1);
                 audioView.Play(Sfx.Gauge);
+                // スキップを覚える前に初めてゲージが溜まったら、使い方を短く知らせる(ONB-05)
+                if (!tutorial.SkipLearned && !gaugeToastShown)
+                {
+                    gaugeToastShown = true;
+                    ui.ShowGaugeToast();
+                }
             };
             rules.GameEnded += () =>
             {
@@ -133,6 +146,15 @@ namespace SkipRun
             if (rules.State == RunState.Miss && rules.Gauge > 0) ui.SetMissTimer(rules.MissTimeRatio);
 
             UpdateView(dt);
+        }
+
+        // 操作を初めて成功したら記録して保存する(ONB-01)
+        void Learn(ref bool learned)
+        {
+            if (learned) return;
+            learned = true;
+            rules.MissWaitTime = tutorial.MissWaitTime;
+            SaveData.SaveTutorial(tutorial);
         }
 
         void StartSquash(float scaleX, float scaleY)
@@ -196,6 +218,11 @@ namespace SkipRun
             bool adAhead = running &&
                            rules.Course.DistanceToNextAdWall(x) < Timeline.Speed(rules.Time) * Tuning.AdWarningSeconds;
             ui.SetHud(rules.Time, rules.Best, rules.Gauge, rules.Coins, adAhead);
+
+            // 初めて遊ぶ人への案内(ONB-02〜04)
+            var hint = tutorial.Evaluate(rules.State, rules.Course.DistanceToNextObstacle(x), Timeline.Speed(rules.Time), adAhead, rules.Gauge);
+            var jumpAt = cam.WorldToViewportPoint(new Vector3(x, player.Y + 2.4f, 0f));
+            ui.SetHint(hint, jumpAt);
         }
     }
 }

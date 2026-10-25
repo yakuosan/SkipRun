@@ -38,6 +38,13 @@ namespace SkipRun
         UIPencilLine hanamaru;
         Image[] confetti;
 
+        // 初めて遊ぶ人への案内(ONB-02〜05)
+        const float RingHz = 1.5f, GaugeToastTime = 2f;
+        RectTransform jumpHint, skipHint, rewindHint;
+        RectTransform[] skipRings, rewindRings;
+        Text gaugeToast;
+        float gaugeToastAt = -99f;
+
         void Awake()
         {
             canvas = gameObject.AddComponent<Canvas>();
@@ -55,6 +62,7 @@ namespace SkipRun
             BuildTitle(root);
             BuildMiss(root);
             BuildGameOver(root);
+            BuildHints(root); // 巻き戻しの案内はミス画面の中に置くので、ミス画面を作った後に作る
         }
 
         void OnDestroy()
@@ -157,6 +165,17 @@ namespace SkipRun
         public void HideGameOver() => gameOverPanel.SetActive(false);
 
         public void PopCoin() => coinPopAt = Time.unscaledTime;
+
+        // 出す案内を切り替える。jumpAt はジャンプの案内を出す位置(画面に対する割合)
+        public void SetHint(Hint hint, Vector2 jumpAt)
+        {
+            jumpHint.gameObject.SetActive(hint == Hint.Jump);
+            if (hint == Hint.Jump) jumpHint.anchorMin = jumpHint.anchorMax = jumpAt;
+            skipHint.gameObject.SetActive(hint == Hint.Skip);
+            rewindHint.gameObject.SetActive(hint == Hint.Rewind);
+        }
+
+        public void ShowGaugeToast() => gaugeToastAt = Time.unscaledTime;
 
         public void PopGauge(int index)
         {
@@ -349,6 +368,13 @@ namespace SkipRun
 
         void AnimateFx(float now)
         {
+            // タップする場所の輪:広がっては消える(1 秒に 1.5 回、A11Y-03)
+            AnimateRings(skipRings, now);
+            AnimateRings(rewindRings, now);
+            float toast = 1f - Mathf.Clamp01((now - gaugeToastAt) / GaugeToastTime);
+            gaugeToast.enabled = toast > 0f;
+            gaugeToast.color = WithAlpha(Palette.Ink, Mathf.Clamp01(toast * 3f));
+
             // コイン数が一瞬大きくなる(FX-03)
             coinText.rectTransform.localScale = Vector3.one * FxMath.Decay(now - coinPopAt, CoinPopTime, 1.3f);
 
@@ -379,6 +405,67 @@ namespace SkipRun
                 rt.anchorMin = rt.anchorMax = p;
                 rt.anchoredPosition = Vector2.zero;
                 rt.localRotation = Quaternion.Euler(0f, 0f, t * 240f + i * 37f);
+            }
+        }
+
+        // ---------- 初めて遊ぶ人への案内 ----------
+
+        void BuildHints(RectTransform root)
+        {
+            // ジャンプ:主人公の頭の上に文字と、主人公を指す下向きの矢印
+            jumpHint = NewRect("JumpHint", root);
+            Place(jumpHint, Center, Vector2.zero, Vector2.zero, Center);
+            var jumpText = NewText(jumpHint, Texts.Get("TXT-40"), 46, TextAnchor.LowerCenter);
+            Place(jumpText.rectTransform, Center, new Vector2(0f, 40f), new Vector2(600f, 60f), new Vector2(0.5f, 0f));
+            NewLine(jumpHint, new[] { new Vector2(0f, 30f), new Vector2(4f, -20f) }, 5f);
+            NewLine(jumpHint, new[] { new Vector2(-16f, -4f), new Vector2(4f, -22f), new Vector2(20f, -2f) }, 5f);
+            jumpHint.gameObject.SetActive(false);
+
+            // スキップ:画面の右半分に文字と、タップする場所の輪
+            skipHint = NewRect("SkipHint", root);
+            Place(skipHint, new Vector2(0.75f, 0.42f), Vector2.zero, Vector2.zero, Center);
+            // 文字は輪の中心に揃えると縦長の画面で右端からはみ出すので、右端の余白(48)に合わせて右寄せにする
+            var skipText = NewText(skipHint, Texts.Get("TXT-41"), 44, TextAnchor.MiddleRight);
+            Place(skipText.rectTransform, Center, new Vector2(1080f * 0.25f - 48f, 160f), new Vector2(900f, 60f), new Vector2(1f, 0.5f));
+            skipRings = BuildRings(skipHint);
+            skipHint.gameObject.SetActive(false);
+
+            // 巻き戻し:ミス画面の左半分にタップする場所の輪(文字はミス画面の TXT-21 を使う)
+            rewindHint = NewRect("RewindHint", missPanel.transform);
+            Place(rewindHint, new Vector2(0.25f, 0.42f), Vector2.zero, Vector2.zero, Center);
+            rewindRings = BuildRings(rewindHint);
+            rewindHint.gameObject.SetActive(false);
+
+            // ゲージ:コイン数の下に短く出す
+            gaugeToast = NewText(root, Texts.Get("TXT-43"), 32, TextAnchor.UpperRight);
+            Place(gaugeToast.rectTransform, new Vector2(1f, 1f), new Vector2(-48f, -225f), new Vector2(700f, 50f));
+            gaugeToast.enabled = false;
+        }
+
+        RectTransform[] BuildRings(RectTransform parent)
+        {
+            var rings = new RectTransform[2];
+            for (int r = 0; r < rings.Length; r++)
+            {
+                rings[r] = NewRect("Ring", parent);
+                Place(rings[r], Center, Vector2.zero, Vector2.zero, Center);
+                var circle = new List<Vector2>();
+                for (int a = 0; a <= 380; a += 20) circle.Add(new Vector2(Mathf.Cos(a * Mathf.Deg2Rad), Mathf.Sin(a * Mathf.Deg2Rad)) * 70f);
+                NewLine(rings[r], circle, 5f);
+            }
+            // 指先の点(輪の中心)
+            var dot = NewImage(parent, Shapes.Circle, Palette.Ink);
+            Place(dot.rectTransform, Center, Vector2.zero, new Vector2(22f, 22f), Center);
+            return rings;
+        }
+
+        static void AnimateRings(RectTransform[] rings, float now)
+        {
+            for (int r = 0; r < rings.Length; r++)
+            {
+                float p = Mathf.Repeat(now * RingHz + r * 0.5f, 1f);
+                rings[r].localScale = Vector3.one * Mathf.Lerp(0.6f, 1.2f, p);
+                foreach (var g in rings[r].GetComponentsInChildren<Graphic>()) g.color = WithAlpha(Palette.Ink, 1f - p);
             }
         }
 

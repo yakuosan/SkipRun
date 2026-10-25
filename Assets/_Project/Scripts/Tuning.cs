@@ -72,5 +72,9 @@ namespace SkipRun
 
         // 音(02_design 6.8)
         public const float CoinComboWindow = 0.6f;     // コインの音が高くなっていく、続けて取ったとみなす間隔
+
+        // 初めて遊ぶ人への案内(02_design 6.9)
+        public const float JumpHintSeconds = 1.2f;     // ジャンプの案内を出し始める、次の障害物までの時間
+        public const float RewindHintWaitTime = 4f;    // 巻き戻しを覚えるまでの、ミス画面で待つ時間
     }
 }

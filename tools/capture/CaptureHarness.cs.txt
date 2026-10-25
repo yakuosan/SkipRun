@@ -155,7 +155,7 @@ namespace SkipRun.EditorTools
             {
                 var course = new Course(42);
                 float x = Tuning.ChunkLength * 2f + 4f;
-                var states = new[] { "hud", "title", "miss", "nogauge", "result" };
+                var states = new[] { "hud", "title", "miss", "nogauge", "result", "hint_jump", "hint_skip", "hint_rewind" };
                 foreach (var lang in new[] { Language.English, Language.Japanese })
                 {
                     Texts.Current = lang;
@@ -181,7 +181,7 @@ namespace SkipRun.EditorTools
                             view.Refresh(frame.Left - 2f, frame.Right + 2f, 0.01f);
                             var flip = new GameObject("Player").AddComponent<FlipView>();
                             typeof(FlipView).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(flip, null);
-                            var pose = state == "title" ? FlipPoseKind.Idle : state == "hud" ? FlipPoseKind.Run : FlipPoseKind.Miss;
+                            var pose = state == "title" ? FlipPoseKind.Idle : state == "hud" || state == "hint_jump" || state == "hint_skip" ? FlipPoseKind.Run : FlipPoseKind.Miss;
                             for (int i = 0; i < 30; i++) flip.Animate(1f / 30f, pose, 8f, false, 0.01f);
                             flip.transform.position = new Vector3(x, 0f, 0f);
 
@@ -200,11 +200,14 @@ namespace SkipRun.EditorTools
                             Canvas.ForceUpdateCanvases();
 
                             ui.ShowTitle(state == "title");
-                            ui.SetHud(state == "title" ? 0f : 42.3f, 75f, 2, 4, adAhead: state == "hud");
+                            ui.SetHud(state == "title" ? 0f : 42.3f, 75f, 2, 4, adAhead: state == "hud" || state == "hint_skip");
                             if (state == "miss") ui.ShowMiss(true);
                             if (state == "nogauge") ui.ShowMiss(false);
                             if (state == "miss") ui.SetMissTimer(0.6f);
                             if (state == "result") ui.ShowGameOver(64.2f, 75f, false);
+                            if (state == "hint_jump") ui.SetHint(Hint.Jump, cam.WorldToViewportPoint(new Vector3(x, 2.4f, 0f)));
+                            if (state == "hint_skip") { ui.SetHint(Hint.Skip, Vector2.zero); ui.ShowGaugeToast(); }
+                            if (state == "hint_rewind") { ui.ShowMiss(true); ui.SetHint(Hint.Rewind, Vector2.zero); }
                             typeof(GameUI).GetMethod("Update", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ui, null);
                             Canvas.ForceUpdateCanvases();
 

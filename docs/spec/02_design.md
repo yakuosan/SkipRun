@@ -357,6 +357,28 @@ stateDiagram-v2
 - 同時に鳴らせる効果音は 6 つ(AudioSource を使い回す)
 - YouTube の音声設定(YT-04)とは T-32 でつなぐ。そのための `AudioView.SetMuted` を用意しておく
 
+## 6.9 初めて遊ぶ人への案内(ONB-01〜06)
+
+| ファイル | 役割 | 種類 |
+|---|---|---|
+| `Tutorial.cs` | 3つの操作を覚えたかの記録と、今どの案内を出すかの判断 | 純粋ロジック |
+| `Course.DistanceToNextObstacle` | 次のブロックか穴までの距離 | 純粋ロジック |
+| `SaveData` | 覚えたかの記録を保存する(Playables では saveData に置き換える、T-33) | 表示側 |
+| `GameUI` | 案内の文字・矢印・輪を出す | 表示 |
+
+### 判断(Tutorial.Evaluate)
+入力:状態、次の障害物までの距離、速度、AD 壁の警告が出ているか、ゲージの数。出力:出す案内(ジャンプ / スキップ / 巻き戻し)
+- ジャンプ:覚えていない かつ プレイ中 かつ 距離 < 速度 × `JumpHintSeconds`
+- スキップ:覚えていない かつ プレイ中 かつ AD 壁の警告が出ている かつ ゲージ ≥ 1
+- 巻き戻し:覚えていない かつ ミス中 かつ ゲージ ≥ 1
+- 覚えたかの記録は、RunRules の `Jumped` / `Seeked(Right)` / `Seeked(Left)` を受けて付ける
+- 巻き戻しを覚えていない間は、`RunRules.MissWaitTime` を `RewindHintWaitTime` にする(ONB-04)
+
+### 描き方
+- ジャンプの案内:主人公の頭の上(ワールド座標で主人公の位置 + 2.4)をカメラで画面の位置に直し、そこに TXT-40 と、下向きの鉛筆の矢印を出す
+- タップする場所の輪:鉛筆の丸(UIPencilLine)を2重にし、大きさ 0.6 → 1.2 倍、不透明度 1 → 0 を 1 秒に 1.5 回くり返す。スキップは画面の (0.75, 0.42)、巻き戻しは (0.25, 0.42)
+- ゲージの案内:コイン数の下に TXT-43 を出し、2 秒で消す
+
 ## 7. パラメータ一覧
 
 `Assets/_Project/Scripts/Tuning.cs` が正です。この表と食い違ったら、どちらかを直します。
@@ -407,6 +429,8 @@ stateDiagram-v2
 | ShakeTime | 0.25 | 秒 | ミスの画面の揺れが収まる時間 |
 | MissPanelDelay | 0.15 | 秒 | ミス画面が出るまでの間 |
 | CoinComboWindow | 0.6 | 秒 | コインの音が高くなっていく、続けて取ったとみなす間隔 |
+| JumpHintSeconds | 1.2 | 秒 | ジャンプの案内を出し始める、次の障害物までの時間 |
+| RewindHintWaitTime | 4 | 秒 | 巻き戻しを覚えるまでの、ミス画面で待つ時間 |
 | SkipPoseTime | 0.35 | 秒 | スキップポーズの長さ(RunRules 内) |
 | GameOverInputDelay | 0.6 | 秒 | 結果画面で入力を受け付けない時間(RunRules 内) |
 | NoGaugeMissTime | 0.8 | 秒 | ゲージ0でミスしたときの表示時間(RunRules 内) |
