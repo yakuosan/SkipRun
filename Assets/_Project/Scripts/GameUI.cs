@@ -20,6 +20,8 @@ namespace SkipRun
         PageCurlGraphic missCurlShadow, missCurlBack;
         GameObject titlePanel, missPanel, gameOverPanel;
         PageFlipEffect pageFlip;
+        Canvas canvas;
+        CanvasScaler scaler;
         Texture2D backPage;
         float stripWidth = -1f;
         bool missCanRewind;
@@ -38,13 +40,13 @@ namespace SkipRun
 
         void Awake()
         {
-            var canvas = gameObject.AddComponent<Canvas>();
+            canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = gameObject.AddComponent<CanvasScaler>();
+            scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1080f, 1920f);
-            // 1080×1920 の範囲が必ず画面に収まるようにする(UI-11)
+            // 基準解像度の範囲が必ず画面に収まるようにする。縦長と横長で基準を切り替える(UI-11)
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            UpdateReferenceResolution();
 
             backPage = PageFlipEffect.CreatePage(back: true);
             var root = (RectTransform)transform;
@@ -62,6 +64,7 @@ namespace SkipRun
 
         void Update()
         {
+            UpdateReferenceResolution();
             float t = Time.unscaledTime;
             bool blinkOn = Mathf.Repeat(t * BlinkHz, 1f) < 0.7f;
             tapToStart.enabled = blinkOn;
@@ -79,6 +82,14 @@ namespace SkipRun
                 missCurlShadow.SetProgress(curl);
                 missCurlBack.SetProgress(curl);
             }
+        }
+
+        // Canvas が実際に描いている範囲の比率を使う(Screen ではなく。確認ツールでカメラに描かせたときも正しくなる)
+        void UpdateReferenceResolution()
+        {
+            var rect = canvas.pixelRect;
+            if (rect.height <= 0f) return;
+            scaler.referenceResolution = HudMath.ReferenceResolution(rect.width / rect.height);
         }
 
         // ---------- 外から呼ぶ API ----------

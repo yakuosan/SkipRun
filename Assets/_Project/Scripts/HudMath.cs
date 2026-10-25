@@ -40,5 +40,10 @@ namespace SkipRun
         // ミス画面の左下の角のめくれ具合。1秒で1往復する(UI-07)
         public static float MissCurl(float time) =>
             Mathf.Lerp(MissCurlMin, MissCurlMax, 0.5f - 0.5f * Mathf.Cos(time * Mathf.PI * 2f));
+
+        // UI の基準解像度(UI-11)。縦長は 1080×1920、横長は 1920×1080。
+        // CanvasScaler の Expand と組み合わせると、正方形の前後で大きさが変わらない
+        public static Vector2 ReferenceResolution(float aspect) =>
+            aspect < 1f ? new Vector2(1080f, 1920f) : new Vector2(1920f, 1080f);
     }
 }

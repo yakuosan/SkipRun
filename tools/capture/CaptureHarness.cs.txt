@@ -194,6 +194,8 @@ namespace SkipRun.EditorTools
                             canvas.planeDistance = 1f;
                             // 本番(Screen Space Overlay)と同じく、UI をゲームの絵より必ず手前に描く
                             canvas.sortingOrder = 1000;
+                            // 画面の比率から UI の基準解像度を決めてから(GameUI.Update)、拡大縮小を反映する
+                            typeof(GameUI).GetMethod("Update", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ui, null);
                             typeof(CanvasScaler).GetMethod("Handle", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(uiGo.GetComponent<CanvasScaler>(), null);
                             Canvas.ForceUpdateCanvases();
 

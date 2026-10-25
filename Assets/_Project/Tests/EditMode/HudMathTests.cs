@@ -55,5 +55,46 @@ namespace SkipRun.Tests
             }
             Assert.That(HudMath.MissCurl(0.5f), Is.Not.EqualTo(HudMath.MissCurl(0f)));
         }
+
+        // ---------- UI-11 UI の大きさ ----------
+
+        static float Scale(float width, float height)
+        {
+            var reference = HudMath.ReferenceResolution(width / height);
+            return System.Math.Min(width / reference.x, height / reference.y); // CanvasScaler の Expand と同じ
+        }
+
+        [Test]
+        public void UI_11_縦長は1080x1920横長は1920x1080を基準にする()
+        {
+            Assert.That(HudMath.ReferenceResolution(9f / 16f), Is.EqualTo(new UnityEngine.Vector2(1080f, 1920f)));
+            Assert.That(HudMath.ReferenceResolution(16f / 9f), Is.EqualTo(new UnityEngine.Vector2(1920f, 1080f)));
+        }
+
+        [Test]
+        public void UI_11_横長の画面でUIが小さくなりすぎない()
+        {
+            Assert.That(Scale(1280f, 720f), Is.GreaterThan(0.6f));
+            Assert.That(Scale(1920f, 1080f), Is.EqualTo(1f).Within(1e-4f));
+        }
+
+        [Test]
+        public void UI_11_正方形の前後で大きさが飛ばない()
+        {
+            float justPortrait = Scale(999f, 1000f), justLandscape = Scale(1001f, 1000f);
+            Assert.That(justLandscape / justPortrait, Is.EqualTo(1f).Within(0.01f));
+        }
+
+        [Test]
+        public void UI_11_中央のカードはどの比率でも画面に収まる()
+        {
+            // 基準解像度の短い辺(1080)に、いちばん大きいカード(タイトル 900×1000)が収まる
+            foreach (float aspect in new[] { 9f / 32f, 9f / 16f, 1f, 16f / 9f, 32f / 9f })
+            {
+                var reference = HudMath.ReferenceResolution(aspect);
+                Assert.That(reference.x, Is.GreaterThanOrEqualTo(900f), $"aspect={aspect}");
+                Assert.That(reference.y, Is.GreaterThanOrEqualTo(1000f), $"aspect={aspect}");
+            }
+        }
     }
 }
