@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace SkipRun
 {
-    public enum FlipPoseKind { Idle, Run, Jump, Skip, Miss }
+    public enum FlipPoseKind { Idle, Run, Jump, Skip, Miss, Rewind }
 
     // フリップの5つのポーズ(角度は tools/art/flip_sheet.py の案A と同じ)と走りのサイクル
     public static class FlipPoses
@@ -20,6 +20,7 @@ namespace SkipRun
                 case FlipPoseKind.Jump: return Jump;
                 case FlipPoseKind.Skip: return Skip;
                 case FlipPoseKind.Miss: return Miss;
+                case FlipPoseKind.Rewind: return RewindCycle(runPhase);
                 default: return Idle;
             }
         }
@@ -35,6 +36,20 @@ namespace SkipRun
                 LegFar = RunLeg(-s),
                 ArmNear = new Vector2(5f - 50f * s, 70f),
                 ArmFar = new Vector2(5f + 50f * s, 70f),
+            };
+        }
+
+        // 巻き戻し(FX-09):体を後ろに反らし、腕は前に引っぱられる。足は走りのサイクルを逆に回す(phase を減らして使う)
+        public static FlipPose RewindCycle(float phase)
+        {
+            float s = Mathf.Sin(phase);
+            return new FlipPose
+            {
+                Lean = -16f,
+                LegNear = RunLeg(s),
+                LegFar = RunLeg(-s),
+                ArmNear = new Vector2(80f + 15f * s, 20f),
+                ArmFar = new Vector2(65f - 15f * s, 20f),
             };
         }
 
@@ -74,6 +89,7 @@ namespace SkipRun
                 case FlipPoseKind.Run: return Only(ScarfShape.Trail);
                 case FlipPoseKind.Jump: return Only(ScarfShape.Up);
                 case FlipPoseKind.Skip: return Only(ScarfShape.Straight);
+                case FlipPoseKind.Rewind: return Only(ScarfShape.Up);
                 default: return Only(ScarfShape.Hang);
             }
         }

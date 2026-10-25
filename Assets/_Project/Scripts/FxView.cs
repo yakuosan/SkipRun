@@ -7,12 +7,12 @@ namespace SkipRun
     // スプライトを使い回し、位置と不透明度は FxMath と経過時間から毎フレーム決める
     public class FxView : MonoBehaviour
     {
-        const int PoolSize = 40;
+        const int PoolSize = 80;
         const int Order = 15; // 主人公の手前
         const float JumpLife = 0.2f, DustLife = 0.25f, CoinLife = 0.35f;
         const int CoinDots = 6;
 
-        enum Kind { JumpMark, Dust, Coin }
+        enum Kind { JumpMark, Dust, Coin, Crumb }
 
         struct Effect
         {
@@ -20,6 +20,7 @@ namespace SkipRun
             public Vector2 Origin;
             public float Start;
             public int Seed;
+            public float Carry; // 消しゴムのかすが引き継ぐ走る速さ
         }
 
         readonly List<Effect> effects = new List<Effect>();
@@ -40,6 +41,9 @@ namespace SkipRun
         public void JumpMarks(Vector2 feet, float time) => Add(Kind.JumpMark, feet, time);
         public void LandDust(Vector2 feet, float time) => Add(Kind.Dust, feet, time);
         public void CoinBurst(Vector2 position, float time) => Add(Kind.Coin, position, time);
+        // 消しゴムのかす(FX-10)。start はページめくりが終わる時刻(それまでは描かない)
+        public void EraserCrumbs(Vector2 center, float start, float runSpeed) =>
+            effects.Add(new Effect { Kind = Kind.Crumb, Origin = center, Start = start, Seed = nextSeed++, Carry = runSpeed });
 
         void Add(Kind kind, Vector2 origin, float time) =>
             effects.Add(new Effect { Kind = kind, Origin = origin, Start = time, Seed = nextSeed++ });
@@ -51,6 +55,7 @@ namespace SkipRun
             foreach (var e in effects)
             {
                 float t = time - e.Start;
+                if (t < 0f) continue;
                 switch (e.Kind)
                 {
                     case Kind.JumpMark:
@@ -80,6 +85,24 @@ namespace SkipRun
                             Draw(Shapes.Circle, dot.Position, Vector2.one * 0.14f, Palette.Coin, dot.Alpha, 0f);
                         }
                         break;
+                    case Kind.Crumb:
+                        // 消しゴムのかす:小さな点を曲がった線の上に重ねて並べた、よじれた粒。地面に落ちると止まる(FX-10)
+                        for (int i = 0; i < FxMath.CrumbCount; i++)
+                        {
+                            var c = FxMath.Crumb(i, t, e.Origin, e.Seed, e.Carry);
+                            var color = i % 2 == 0 ? Palette.Eraser : Palette.EraserDirty;
+                            int dots = 3 + i % 2;
+                            float bend = PencilLine.Noise(e.Seed, i, 0, 20) * 50f; // 粒ごとの曲がり具合(度)
+                            float rad = c.Angle * Mathf.Deg2Rad;
+                            var p = c.Position + new Vector2(0f, 0.03f);
+                            for (int d = 0; d < dots; d++)
+                            {
+                                Draw(Shapes.Circle, p, Vector2.one * (0.055f - 0.006f * d), color, c.Alpha, 0f);
+                                rad += bend * Mathf.Deg2Rad;
+                                p += new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * 0.035f;
+                            }
+                        }
+                        break;
                 }
             }
             for (int i = used; i < PoolSize; i++) pool[i].enabled = false;
@@ -97,6 +120,7 @@ namespace SkipRun
             sr.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
         }
 
-        static float Life(Kind kind) => kind == Kind.JumpMark ? JumpLife : kind == Kind.Dust ? DustLife : CoinLife;
+        static float Life(Kind kind) =>
+            kind == Kind.JumpMark ? JumpLife : kind == Kind.Dust ? DustLife : kind == Kind.Coin ? CoinLife : Tuning.CrumbLife;
     }
 }

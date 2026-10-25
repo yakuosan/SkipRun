@@ -15,12 +15,16 @@ namespace SkipRun
 
         public static float[] Generate(Sfx sfx)
         {
-            // 巻き戻しは、スキップの音の逆再生
+            // 巻き戻しは、スキップの音の逆再生に、消しゴムでこする音を重ねる
             if (sfx == Sfx.Rewind)
             {
                 var skip = Generate(Sfx.Skip);
                 Array.Reverse(skip);
-                return skip;
+                var rewind = new float[N(0.58f)];
+                Array.Copy(skip, rewind, skip.Length);
+                Eraser(rewind, 0.28f, 0.3f, 0.6f, 30);
+                Finish(rewind);
+                return rewind;
             }
 
             float[] s;
@@ -182,6 +186,26 @@ namespace SkipRun
                 low += aLow * (x - low);
                 lp += aHigh * ((x - low) - lp);
                 s[i] += lp * gain * Mathf.Min(1f, t / 0.002f) * Mathf.Exp(-t / decay);
+            }
+        }
+
+        // 消しゴムでこする「キュキュッ」:帯域を絞った雑音を、行って戻る山にして3回。かすかに高い鳴きを混ぜる
+        static void Eraser(float[] s, float start, float length, float gain, uint seed)
+        {
+            var noise = new Noise(seed);
+            float low = 0f, lp = 0f, aLow = Coef(900f), aHigh = Coef(3200f);
+            int from = N(start), to = Mathf.Min(s.Length, N(start + length));
+            const int strokes = 3;
+            for (int i = from; i < to; i++)
+            {
+                float t = T(i - from), x = noise.Next();
+                low += aLow * (x - low);
+                lp += aHigh * ((x - low) - lp);
+                float phase = t / length * strokes;
+                float stroke = Mathf.Sin(Mathf.PI * Mathf.Repeat(phase, 1f));
+                float env = stroke * stroke * (1f - 0.25f * Mathf.Floor(phase));
+                float squeak = 0.25f * Mathf.Sin(2f * Mathf.PI * (1500f + 120f * Mathf.Sin(t * 60f)) * t);
+                s[i] += gain * env * (lp * 2.2f + squeak);
             }
         }
 

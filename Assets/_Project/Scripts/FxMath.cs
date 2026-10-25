@@ -6,6 +6,10 @@ namespace SkipRun
     public static class FxMath
     {
         public const float ConfettiTime = 1.2f;
+        public const int CrumbCount = 12;
+        public const int RewindGhostCount = 2;
+        const float CrumbGravity = 20f;
+        const float CrumbFade = 0.3f;
 
         public struct Dot
         {
@@ -54,6 +58,47 @@ namespace SkipRun
             {
                 Position = center + dir * (speed * Mathf.Max(0f, t)),
                 Alpha = 1f - Mathf.Clamp01(t / life),
+            };
+        }
+
+        public struct Ghost
+        {
+            public float Offset; // 主人公からの前向きのずれ(unit)
+            public float Alpha;
+        }
+
+        // 巻き戻しの残像(FX-09)。k 番目(0〜1)、p は 0〜1 の進み具合
+        public static Ghost RewindGhost(int k, float p)
+        {
+            float rest = 1f - Mathf.Clamp01(p);
+            return new Ghost { Offset = 0.8f * (k + 1) * rest * rest, Alpha = Mathf.Max(0f, 0.28f - 0.12f * k) * rest };
+        }
+
+        public struct CrumbState
+        {
+            public Vector2 Position;
+            public float Angle;
+            public float Alpha;
+        }
+
+        // 消しゴムのかす(FX-10)。後ろ上へはじけ、地面(y = 0)に落ちたら止まる。最後の CrumbFade 秒で消える。
+        // 空中では主人公の走る速さ carry の CrumbCarry 倍を引き継ぐので、主人公から見るとゆっくり後ろへ流れる
+        public const float CrumbCarry = 0.85f;
+        public static CrumbState Crumb(int i, float t, Vector2 center, int seed, float carry = 0f)
+        {
+            float angle = Mathf.Lerp(95f, 150f, PencilLine.Noise(seed, i, 0, 17) * 0.5f + 0.5f) * Mathf.Deg2Rad;
+            float speed = Mathf.Lerp(1.5f, 3f, PencilLine.Noise(seed, i, 0, 18) * 0.5f + 0.5f);
+            float spin = PencilLine.Noise(seed, i, 0, 19) * 720f;
+            float vx = Mathf.Cos(angle) * speed + carry * CrumbCarry, vy = Mathf.Sin(angle) * speed;
+            float height = Mathf.Max(0f, center.y);
+            float land = (vy + Mathf.Sqrt(vy * vy + 2f * CrumbGravity * height)) / CrumbGravity;
+            float te = Mathf.Clamp(t, 0f, land);
+            float y = te >= land ? 0f : Mathf.Max(0f, center.y + vy * te - 0.5f * CrumbGravity * te * te);
+            return new CrumbState
+            {
+                Position = new Vector2(center.x + vx * te, y),
+                Angle = spin * te + i * 40f,
+                Alpha = 1f - Mathf.Clamp01((t - (Tuning.CrumbLife - CrumbFade)) / CrumbFade),
             };
         }
 

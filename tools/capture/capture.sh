@@ -47,8 +47,8 @@ case $MODE in
     echo "$OUT/sheet_ui_portrait.png"; echo "$OUT/sheet_ui_landscape.png" ;;
   fx)
     run fx RunFx
-    (cd "$OUT/fx" && swift "$D/sheet.swift" "$OUT/sheet_fx.png" 3 0.5 *.png)
-    echo "$OUT/sheet_fx.png" ;;
+    (cd "$OUT/fx" && swift "$D/sheet.swift" "$OUT/sheet_fx.png" 3 0.5 [a-f]_*.png && swift "$D/sheet.swift" "$OUT/sheet_fx_rewind.png" 3 0.5 g_*.png)
+    echo "$OUT/sheet_fx.png"; echo "$OUT/sheet_fx_rewind.png" ;;
   art)
     run art RunArt
     mkdir -p "$P/docs/art/store" && cp "$OUT"/art/*.png "$P/docs/art/store/"
