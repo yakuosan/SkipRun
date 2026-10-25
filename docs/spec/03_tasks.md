@@ -81,7 +81,7 @@
 | T-22 | WebGL ビルドを作り(`tools/build_webgl.sh`)、サイズを測り、公開して iPhone の Safari で確認する(unityroom で公開:https://unityroom.com/games/fliprun 。iPhone の Safari で動作を確認済み。読み込み時間の計測は T-47 で行う) | NFR-01〜04, NFR-06 | ✅ |
 | T-22b | ウィンドウいっぱいに表示する WebGL テンプレート、データキャッシュの停止 | NFR-11, NFR-12 | ✅ |
 | T-22d | unityroom 用のビルド(Gzip)を作れるようにし、unityroom に投稿する(2026-10-25 投稿済み) | NFR-01, T-46 | ✅ |
-| T-22c | 横長の画面で HUD の文字が小さすぎる。横長のときは UI の基準を 1920×1080 に切り替える(テスト済み。バッチ描画で横長の各画面を確認済み。ゲーム中は未確認) | UI-11, A11Y-04, NFR-03 | 🧪 |
+| T-22c | 横長の画面で HUD の文字が小さすぎる。横長のときは UI の基準を 1920×1080 に切り替える(ゲーム中で確認済み) | UI-11, A11Y-04, NFR-03 | ✅ |
 | T-23 | 難易度の調整(パラメータ表の更新) | COURSE, GAUGE | ⬜ |
 
 ## フェーズ 5:YouTube Playables 対応(開発者として承認された後)
