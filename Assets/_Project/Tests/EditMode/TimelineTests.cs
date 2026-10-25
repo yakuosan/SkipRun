@@ -63,5 +63,14 @@ namespace SkipRun.Tests
                 Assert.That(Timeline.SpeedAtDistance(Timeline.Distance(t)), Is.EqualTo(Timeline.Speed(t)).Within(0.01f), $"t={t}");
             }
         }
+    
+        [Test]
+        public void COURSE_06_距離から求めた時刻は時間から求めた距離の逆になる()
+        {
+            for (float t = 0f; t < 300f; t += 5.1f)
+            {
+                Assert.That(Timeline.TimeAtDistance(Timeline.Distance(t)), Is.EqualTo(t).Within(0.01f), $"t={t}");
+            }
+        }
     }
 }

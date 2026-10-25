@@ -38,12 +38,12 @@ namespace SkipRun
 
         public Chunk GetChunk(int index)
         {
-            if (!chunks.TryGetValue(index, out var chunk))
-            {
-                chunk = Generate(index);
-                chunks[index] = chunk;
-            }
-            return chunk;
+            if (chunks.TryGetValue(index, out var chunk)) return chunk;
+            // 障害物の間隔は前のチャンクの最後の障害物から数えるので、まだ作っていない前のチャンクから順に作る
+            int first = index;
+            while (first > 0 && !chunks.ContainsKey(first - 1)) first--;
+            for (int i = first; i <= index; i++) chunks[i] = Generate(i);
+            return chunks[index];
         }
 
         public IEnumerable<CourseItem> ItemsInRange(float xMin, float xMax)
@@ -135,22 +135,34 @@ namespace SkipRun
                 return chunk;
             }
 
-            float difficulty = Mathf.Clamp01((index - Tuning.SafeChunks) / 40f);
-            float x = chunk.Start;
+            // カーソルは前のチャンクの最後の障害物の終わりから始める(チャンクの境目で間隔が空きすぎないように)
+            float x = PreviousObstacleEnd(index);
             while (true)
             {
-                // 間隔は「速度 × 秒数」で決めるので、速くなっても着地→再ジャンプが間に合う
+                // 難しさは「その場所に着く時刻」で決める(序盤はやさしく、RampTime かけて上げる)
+                float difficulty = Difficulty(x);
+                // 間隔と穴の幅は「速度 × 秒数」で決めるので、速くなっても着地→再ジャンプが間に合う
                 float speed = Timeline.SpeedAtDistance(x);
-                float gap = speed * Range(rng, 0.9f, 1.6f - 0.5f * difficulty);
-                bool isHole = rng.NextDouble() < 0.35;
-                float width = isHole ? Range(rng, 1.5f, 1.5f + 1.5f * difficulty) : 0.8f;
-                if (x + gap + width > chunk.End - 1f) break;
+                float gap = speed * Range(rng, Mathf.Lerp(Tuning.GapEasyMin, Tuning.GapHardMin, difficulty), Mathf.Lerp(Tuning.GapEasyMax, Tuning.GapHardMax, difficulty));
+                // 序盤は猶予の大きい穴を多めにする
+                bool isHole = rng.NextDouble() < Mathf.Lerp(Tuning.HoleRateEasy, Tuning.HoleRateHard, difficulty);
+                // 障害物ごとの厳しさ。難しくなるほど、やさしい障害物も減る
+                float hardness = Range(rng, 0.5f * difficulty, difficulty);
+                float width = isHole
+                    ? Mathf.Max(1.5f, speed * Mathf.Lerp(Tuning.HoleAirMin, Tuning.HoleAirMax, hardness))
+                    : Mathf.Lerp(0.8f, Tuning.BlockWidthMax, hardness);
+                // 障害物はチャンクの中に収める(当たり判定は位置のチャンクだけを見るため)
+                float obstacleX = Mathf.Max(x + gap, chunk.Start);
+                if (obstacleX + width > chunk.End) break;
 
                 if (rng.NextDouble() < 0.55)
                 {
-                    AddCoinLine(chunk, ref nextId, x + gap * 0.5f, rng.Next(3, 6), 0.8f);
+                    // コインも、このチャンクの中に収まるときだけ置く
+                    int count = rng.Next(3, 6);
+                    float center = (Mathf.Max(x, chunk.Start) + obstacleX) * 0.5f;
+                    if (center - CoinLineHalfLength(count) >= chunk.Start) AddCoinLine(chunk, ref nextId, center, count, 0.8f);
                 }
-                x += gap;
+                x = obstacleX;
 
                 if (isHole)
                 {
@@ -158,7 +170,7 @@ namespace SkipRun
                 }
                 else
                 {
-                    float height = rng.NextDouble() < 0.5 ? 0.8f : 1.3f;
+                    float height = rng.NextDouble() < Tuning.HighBlockRate * difficulty ? 1.3f : 0.8f;
                     chunk.Items.Add(new CourseItem { Type = ItemType.Block, Id = nextId++, X = x, Width = width, Height = height });
                     if (rng.NextDouble() < 0.3)
                     {
@@ -169,6 +181,10 @@ namespace SkipRun
             }
             return chunk;
         }
+
+        // 0(やさしい)〜1(いちばん難しい)。EasyTime までは 0
+        public static float Difficulty(float x) =>
+            Mathf.Clamp01((Timeline.TimeAtDistance(x) - Tuning.EasyTime) / Tuning.RampTime);
 
         // AD 壁の直前のボーナス区間か(COURSE-11)
         public bool IsBonusChunk(int index) => index >= Tuning.SafeChunks && IsAdChunk(index + 1);
@@ -183,10 +199,31 @@ namespace SkipRun
             return relative % Tuning.AdGroupSize == rng.Next(0, 4);
         }
 
+        // それより前のチャンクで最後の障害物(ブロック・穴・AD 壁)の終わり。障害物のないチャンクはさかのぼる。
+        // 見つからなければこのチャンクの先頭
+        float PreviousObstacleEnd(int index)
+        {
+            for (int i = index - 1; i >= Mathf.Max(0, index - 4); i--)
+            {
+                if (!chunks.TryGetValue(i, out var prev)) break;
+                float end = float.NegativeInfinity;
+                foreach (var item in prev.Items)
+                {
+                    if (item.Type != ItemType.Coin) end = Mathf.Max(end, item.X + item.Width);
+                }
+                if (!float.IsNegativeInfinity(end)) return end;
+            }
+            return index * Tuning.ChunkLength;
+        }
+
+        const float CoinSpacing = 0.7f;
+        const float CoinSize = 0.5f;
+        static float CoinLineHalfLength(int count) => (count - 1) * 0.5f * CoinSpacing + CoinSize * 0.5f;
+
         static void AddCoinLine(Chunk chunk, ref int nextId, float centerX, int count, float y)
         {
-            const float spacing = 0.7f;
-            const float size = 0.5f;
+            const float spacing = CoinSpacing;
+            const float size = CoinSize;
             for (int i = 0; i < count; i++)
             {
                 float cx = centerX + (i - (count - 1) * 0.5f) * spacing;

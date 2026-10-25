@@ -17,6 +17,17 @@ namespace SkipRun
             return Distance(tMax) + Tuning.MaxSpeed * (t - tMax);
         }
 
+        // コース生成用:スキップせずに走ったとき、その距離に着く時刻(Distance の逆)
+        public static float TimeAtDistance(float x)
+        {
+            x = Mathf.Max(x, 0f);
+            float tMax = TimeToMaxSpeed;
+            float dMax = Distance(tMax);
+            if (x >= dMax) return tMax + (x - dMax) / Tuning.MaxSpeed;
+            float b = Tuning.BaseSpeed, a = Tuning.Accel;
+            return (Mathf.Sqrt(b * b + 2f * a * x) - b) / a;
+        }
+
         // コース生成用:その距離を走っているときの速度
         public static float SpeedAtDistance(float x)
         {

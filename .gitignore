@@ -41,3 +41,4 @@ sysinfo.txt
 # ---- OS ----
 .DS_Store
 /tools/audio/out/
+/tools/difficulty/out/

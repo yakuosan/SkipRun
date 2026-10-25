@@ -36,6 +36,19 @@ namespace SkipRun
         public const int SafeChunks = 2;     // 最初の何チャンクを障害物なしにするか
         public const int AdFirstChunk = 8;   // AD 壁が初登場するチャンク
         public const int AdGroupSize = 10;   // AD 壁はこのチャンク数ごとに1回
+        // 難しさの上がり方(COURSE-06、02_design 4章)。時刻はスキップせずに走ったときにその場所に着く時刻
+        public const float EasyTime = 25f;          // ここまでは低いブロックと狭い穴だけ
+        public const float RampTime = 120f;         // EasyTime からこの秒数で、いちばん難しくなる
+        public const float GapEasyMin = 1.3f;       // 障害物の間隔(秒)の範囲。いちばんやさしいとき
+        public const float GapEasyMax = 2.2f;
+        public const float GapHardMin = 0.9f;       // いちばん難しいとき(COURSE-04 の 0.9 秒は守る)
+        public const float GapHardMax = 1.0f;
+        public const float HoleRateEasy = 0.6f;     // 障害物が穴になる割合
+        public const float HoleRateHard = 0.35f;
+        public const float HighBlockRate = 0.6f;    // いちばん難しいときの、高いブロックの割合
+        public const float HoleAirMin = 0.15f;      // 穴の幅を、越えるのにかかる時間(秒)で決める
+        public const float HoleAirMax = 0.72f;
+        public const float BlockWidthMax = 3.6f;    // いちばん難しいときのブロックの幅の上限
         public const float GroundDepth = 20f;  // 縦長画面でカメラを引いても地面の下が途切れない深さ
 
         // 画面(02_design「画面の配置(カメラ)」)
