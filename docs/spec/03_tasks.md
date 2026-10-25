@@ -76,7 +76,8 @@
 
 | ID | タスク | 要件 | 状態 |
 |---|---|---|---|
-| T-20 | 効果音と BGM | SOUND-01〜03 | ⬜ |
+| T-20 | 効果音(コードで合成)と、BGM の再生の仕組み(合成とつなぎ込みは済み。`tools/audio/export_sfx.sh` で WAV に書き出して耳で確かめる。ゲーム中の確認は未) | SOUND-01, SOUND-03〜06 | 🧪 |
+| T-20b | BGM の曲を選んで組み込み、利用規約を記録する | SOUND-02, REL-03 | ⬜ |
 | T-22 | WebGL ビルドを作り(`tools/build_webgl.sh`)、サイズを測り、公開して iPhone の Safari で確認する(unityroom で公開:https://unityroom.com/games/fliprun 。iPhone の Safari で動作を確認済み。読み込み時間の計測は T-47 で行う) | NFR-01〜04, NFR-06 | ✅ |
 | T-22b | ウィンドウいっぱいに表示する WebGL テンプレート、データキャッシュの停止 | NFR-11, NFR-12 | ✅ |
 | T-22d | unityroom 用のビルド(Gzip)を作れるようにし、unityroom に投稿する(2026-10-25 投稿済み) | NFR-01, T-46 | ✅ |

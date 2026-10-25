@@ -10,7 +10,7 @@ rm -f $OUT/tests.dll  # 古いビルドを誤って実行しないように消�
   echo "-nologo -noconfig -nostdlib -t:exe -langversion:9 -nowarn:CS1701,CS1702"
   echo "-out:\"$OUT/tests.dll\""
   for f in $NET/System*.dll $NET/mscorlib.dll $NET/netstandard.dll $NET/Microsoft.*.dll; do echo "-r:\"$f\""; done
-  for f in $U/Managed/UnityEngine/UnityEngine.CoreModule.dll $U/Managed/UnityEngine/UnityEngine.TextRenderingModule.dll $U/Managed/UnityEngine/UnityEngine.InputLegacyModule.dll $U/Managed/UnityEngine/UnityEngine.UIModule.dll $U/Managed/UnityEngine/UnityEngine.IMGUIModule.dll; do echo "-r:\"$f\""; done
+  for f in $U/Managed/UnityEngine/UnityEngine.CoreModule.dll $U/Managed/UnityEngine/UnityEngine.TextRenderingModule.dll $U/Managed/UnityEngine/UnityEngine.InputLegacyModule.dll $U/Managed/UnityEngine/UnityEngine.AudioModule.dll $U/Managed/UnityEngine/UnityEngine.UIModule.dll $U/Managed/UnityEngine/UnityEngine.IMGUIModule.dll; do echo "-r:\"$f\""; done
   echo "-r:\"$P/Library/ScriptAssemblies/UnityEngine.UI.dll\""
 
   for f in "$P"/Assets/_Project/Scripts/*.cs "$P"/Assets/_Project/Tests/EditMode/*.cs $D/Runner.cs $D/NUnitShim.cs; do echo "\"$f\""; done

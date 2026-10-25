@@ -342,6 +342,21 @@ stateDiagram-v2
 | YouTube Playables(itch.io でも可) | `Builds/WebGL` | Disabled(Playables の必須要件) | 専用テンプレート(FlipRun) | `tools/build_webgl.sh`、メニュー「SkipRun > Build WebGL」 |
 | unityroom | `Builds/unityroom` | **Gzip**(unityroom の必須要件)。Decompression Fallback はオフ、Development Build はオフ | unityroom が用意するページを使う(`Build` フォルダの4ファイルだけを上げる) | `tools/build_webgl.sh unityroom`、メニュー「SkipRun > Build WebGL (unityroom)」 |
 
+## 6.8 音(SOUND-01〜06)
+
+| ファイル | 役割 | 種類 |
+|---|---|---|
+| `SfxSynth.cs` | 効果音の波形(-1〜1 の数の並び)を計算で作る。雑音は決まったシードから作るので、毎回同じ音になる | 純粋ロジック |
+| `WavWriter.cs` | 波形を WAV ファイルにする(確認用。tools とエディタのメニューで使う) | 純粋ロジック |
+| `AudioView.cs` | 起動時に効果音を AudioClip にし、AudioSource で鳴らす。BGM は `Resources/Audio/bgm` があれば鳴らす | 表示 |
+
+- サンプリング周波数は 22,050 Hz(効果音には十分で、メモリと合成の時間を節約できる)
+- どの効果音も、最大音量を 0.85 にそろえ、始まり 2 ms と終わり 15 ms をフェードする(SOUND-06)
+- 音量:効果音 0.8、BGM 0.35。ミス画面と結果画面の間は BGM を半分にする(SOUND-05)
+- コインの連続:前のコインから `CoinComboWindow`(0.6秒)以内なら段を1つ上げ(最大 7)、AudioSource の pitch を 2^(段/12) にする(SOUND-04)
+- 同時に鳴らせる効果音は 6 つ(AudioSource を使い回す)
+- YouTube の音声設定(YT-04)とは T-32 でつなぐ。そのための `AudioView.SetMuted` を用意しておく
+
 ## 7. パラメータ一覧
 
 `Assets/_Project/Scripts/Tuning.cs` が正です。この表と食い違ったら、どちらかを直します。
@@ -391,6 +406,7 @@ stateDiagram-v2
 | ShakeAmplitude | 0.15 | unit | ミスの画面の揺れの大きさ |
 | ShakeTime | 0.25 | 秒 | ミスの画面の揺れが収まる時間 |
 | MissPanelDelay | 0.15 | 秒 | ミス画面が出るまでの間 |
+| CoinComboWindow | 0.6 | 秒 | コインの音が高くなっていく、続けて取ったとみなす間隔 |
 | SkipPoseTime | 0.35 | 秒 | スキップポーズの長さ(RunRules 内) |
 | GameOverInputDelay | 0.6 | 秒 | 結果画面で入力を受け付けない時間(RunRules 内) |
 | NoGaugeMissTime | 0.8 | 秒 | ゲージ0でミスしたときの表示時間(RunRules 内) |

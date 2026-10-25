@@ -21,6 +21,7 @@ namespace SkipRun
         FlipView figure;
         GameUI ui;
         FxView fx;
+        AudioView audioView;
         RenderTexture snapshot;
 
         // 手触りの演出(FX)。見た目だけで、判定には使わない(FX-08)
@@ -42,6 +43,7 @@ namespace SkipRun
                 cam.tag = "MainCamera";
             }
             cam.orthographic = true;
+            if (cam.GetComponent<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Palette.Paper;
 
@@ -49,6 +51,7 @@ namespace SkipRun
             courseView = new GameObject("Course").AddComponent<CourseView>();
             figure = new GameObject("Player").AddComponent<FlipView>();
             fx = new GameObject("Fx").AddComponent<FxView>();
+            audioView = gameObject.AddComponent<AudioView>();
             ui = new GameObject("UI", typeof(RectTransform)).AddComponent<GameUI>();
 
             rules = new RunRules(SaveData.LoadBest(), () => Random.Range(int.MinValue, int.MaxValue));
@@ -59,34 +62,46 @@ namespace SkipRun
                 missPanelAt = -1f;
                 ui.HideMiss();
                 ui.PlayPageFlip(side, CaptureScreen());
+                audioView.Play(side == Side.Right ? Sfx.Skip : Sfx.Rewind);
             };
             rules.Missed += () =>
             {
                 // 当たった瞬間が見えるよう、画面を揺らしてから少し遅れてミス画面を出す(FX-05)
                 shakeStart = Time.time;
                 missPanelAt = Time.unscaledTime + Tuning.MissPanelDelay;
+                audioView.Play(Sfx.Miss);
+                audioView.SetDucked(true);
             };
             rules.Jumped += () =>
             {
                 fx.JumpMarks(new Vector2(rules.PlayerX, rules.Player.Y), Time.time);
                 StartSquash(0.9f, 1.15f);
+                audioView.Play(Sfx.Jump);
             };
             rules.Landed += () =>
             {
                 fx.LandDust(new Vector2(rules.PlayerX, 0f), Time.time);
                 StartSquash(1.15f, 0.8f);
+                audioView.Play(Sfx.Land);
             };
             rules.CoinPicked += position =>
             {
                 fx.CoinBurst(position, Time.time);
                 ui.PopCoin();
+                audioView.PlayCoin(Time.time);
             };
-            rules.GaugeFilled += gauge => ui.PopGauge(gauge - 1);
+            rules.GaugeFilled += gauge =>
+            {
+                ui.PopGauge(gauge - 1);
+                audioView.Play(Sfx.Gauge);
+            };
             rules.GameEnded += () =>
             {
                 missPanelAt = -1f;
                 ui.HideMiss();
                 if (rules.IsNewBest) SaveData.SaveBest(rules.Best);
+                audioView.Play(rules.IsNewBest ? Sfx.NewBest : Sfx.GameOver);
+                audioView.SetDucked(true);
                 ui.ShowGameOver(rules.Score, rules.Best, rules.IsNewBest);
             };
 
@@ -101,6 +116,13 @@ namespace SkipRun
 
             var previous = rules.State;
             rules.Update(dt, InputOverride != null ? InputOverride() : input.Poll());
+            if (previous != RunState.Running && rules.State == RunState.Running)
+            {
+                // タイトルや結果画面からプレイを始めた(巻き戻しは Seeked で鳴らす)
+                if (previous != RunState.Miss) audioView.Play(Sfx.Start);
+                audioView.StartBgm();
+                audioView.SetDucked(false);
+            }
             if (previous == RunState.Title && rules.State == RunState.Running) ui.ShowTitle(false);
             if (previous == RunState.GameOver && rules.State == RunState.Running) ui.HideGameOver();
             if (missPanelAt >= 0f && Time.unscaledTime >= missPanelAt)

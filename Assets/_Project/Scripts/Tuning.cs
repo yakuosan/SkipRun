@@ -69,5 +69,8 @@ namespace SkipRun
         public const float ShakeAmplitude = 0.15f;     // ミスの画面の揺れの大きさ
         public const float ShakeTime = 0.25f;          // ミスの画面の揺れが収まる時間
         public const float MissPanelDelay = 0.15f;     // ミス画面が出るまでの間
+
+        // 音(02_design 6.8)
+        public const float CoinComboWindow = 0.6f;     // コインの音が高くなっていく、続けて取ったとみなす間隔
     }
 }

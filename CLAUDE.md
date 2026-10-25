@@ -40,6 +40,11 @@ Unity 2022.3.62f3 / WebGL の2Dエンドレスランナー。YouTube Playables �
 - `tools/build_webgl.sh` で、開いている Unity に触れずに `Builds/WebGL` にビルドする(Unity のメニュー「SkipRun > Build WebGL」でも同じ)。unityroom 用は `tools/build_webgl.sh unityroom`(Gzip、`Builds/unityroom`)。YouTube は圧縮なし、unityroom は Gzip が必須なので、ビルドを分けている。最後にファイルの大きさが出るので、NFR-06(読み込み 15 MiB 未満、1ファイル 30 MiB 未満)と比べる。
 - 動作確認は `.claude/launch.json` の `webgl-build`(ローカルのサーバー)で開く。
 
+## 音の確認
+
+- 効果音はコードで合成している(`SfxSynth`)。私(Claude)は音を聞けないので、`tools/audio/export_sfx.sh` で WAV に書き出し、ユーザーに聞いて確かめてもらう。
+- BGM は `Assets/_Project/Resources/Audio/bgm` に置く(ユーザーが選んだフリー素材)。利用規約は `docs/licenses.md` に記録する。
+
 ## 見た目の確認
 
 - 演出など見た目の変更は、ロジックのテストとコンパイルだけでは確かめられない(実際に、ページが1枚も描かれていない不具合を見逃した)。
