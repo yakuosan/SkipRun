@@ -39,7 +39,8 @@ YouTube Playables で実際に遊ばれるときの想定です。公式の公�
 - **SDK の組み込み(T-30〜33)が未着手**:SDK と資料は開発者として承認された後に使える。今はベストを PlayerPrefs に保存しているが、Playables では禁止(IN-4.2)なので `saveData` に置き換える
 - **音(T-20)が未着手**
 - **WebGL ビルドのサイズ(2026-10-25 計測)**:合計 20.6 MB、5 ファイル。WebGL.wasm 16.8 MB(gzip で 4.7 MB)、WebGL.data 3.5 MB(gzip で 1.1 MB)、WebGL.framework.js 0.3 MB。圧縮後は合計 約 6 MB。Playables が提出時に圧縮するので、読み込み量は 15 MiB(ST-1.2)に収まる見込み。圧縮前の値で数えられる場合は 15 MiB を超えるので、承認後の資料で数え方を確かめる
-- **読み込み時間(NFR-08)と iPhone での確認(T-22)は未計測**
+- **公開中のビルド**:unityroom(https://unityroom.com/games/fliprun 、2026-10-25 公開)。iPhone の Safari で動作を確認済み
+- **読み込み時間(NFR-08)は未計測**(T-47)
 - Unity の分析・クラッシュ報告・性能報告の通信は、プロジェクトの設定で無効になっている(NFR-10)
 
 ## 安定性・性能(Stability)
