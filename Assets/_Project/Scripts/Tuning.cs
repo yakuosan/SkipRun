@@ -59,6 +59,16 @@ namespace SkipRun
         public const float GroundScreenY = 0.25f;   // 地面の高さ(画面下端=0, 上端=1)
         public const float AdWarningSeconds = 2.5f;
 
+        // 背景の落書きと裏写り(02_design 6.56)
+        public const float DoodleSpacing = 9f;         // 落書きを置くかどうか決める区画の幅
+        public const float DoodleMinY = 3.8f;          // ジャンプで届く高さ(約3.5)より上
+        public const float DoodleMaxY = 7.5f;
+        public const float DoodleRateEasy = 0.3f;      // 区画に落書きを置く割合(難しさ 0)
+        public const float DoodleRateHard = 0.8f;      // 同(難しさ 1)
+        public const float DoodleAlpha = 0.4f;
+        public const float ShowThroughAlpha = 0.08f;   // 裏写りの濃さ
+        public const float ShowThroughParallax = 0.5f; // 裏写りが流れる速さ(コースに対する倍率)
+
         // 入力
         public const float DoubleTapTime = 0.3f;
 

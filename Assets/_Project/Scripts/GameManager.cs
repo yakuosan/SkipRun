@@ -18,6 +18,7 @@ namespace SkipRun
         public RunRules Rules => rules;
         CourseView courseView;
         PaperBackground paper;
+        BackgroundView background;
         FlipView figure;
         readonly FlipView[] ghosts = new FlipView[FxMath.RewindGhostCount]; // 巻き戻しの残像(FX-09)
         GameUI ui;
@@ -51,6 +52,7 @@ namespace SkipRun
             cam.backgroundColor = Palette.Paper;
 
             paper = new GameObject("Paper").AddComponent<PaperBackground>();
+            background = new GameObject("Background").AddComponent<BackgroundView>();
             courseView = new GameObject("Course").AddComponent<CourseView>();
             figure = new GameObject("Player").AddComponent<FlipView>();
             for (int k = 0; k < ghosts.Length; k++)
@@ -66,7 +68,11 @@ namespace SkipRun
             rules = new RunRules(SaveData.LoadBest(), () => Random.Range(int.MinValue, int.MaxValue));
             tutorial = SaveData.LoadTutorial();
             rules.MissWaitTime = tutorial.MissWaitTime;
-            rules.RunStarted += () => courseView.Init(rules.Course, rules.IsCollected);
+            rules.RunStarted += () =>
+            {
+                courseView.Init(rules.Course, rules.IsCollected);
+                background.Init(rules.Course.Seed);
+            };
             rules.CoinCollected += courseView.HideCoin;
             rules.Seeked += side =>
             {
@@ -131,6 +137,7 @@ namespace SkipRun
             };
 
             courseView.Init(rules.Course, rules.IsCollected);
+            background.Init(rules.Course.Seed);
             ui.ShowTitle(true);
         }
 
@@ -245,6 +252,7 @@ namespace SkipRun
             cam.transform.position = new Vector3(frame.CenterX + shake.x, frame.CenterY + shake.y, -10f);
             courseView.Refresh(frame.Left - 2f, frame.Right + 2f, Time.time);
             paper.Refresh(frame);
+            background.Refresh(frame, Time.time);
 
             bool adAhead = running &&
                            rules.Course.DistanceToNextAdWall(x) < Timeline.Speed(rules.Time) * Tuning.AdWarningSeconds;

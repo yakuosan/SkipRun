@@ -234,6 +234,28 @@ stateDiagram-v2
 - コインは1枚ずつ子オブジェクトにして、取ったら非表示にする
 - `CourseView.Refresh` に時刻を渡し、コマ番号が変わったときだけ、表示中のチャンクの線を描き直す
 
+## 6.56 背景の描画(VISUAL-19〜21)
+
+| ファイル | 役割 | 種類 |
+|---|---|---|
+| `BackgroundSketch.cs` | 区画ごとに置く落書き(種類・位置・大きさ)を決め、落書きの線の形(制御点)を作る | 純粋ロジック |
+| `BackgroundView.cs` | カメラに映る区画の落書きと裏写りを PencilSketch で描く。外れた区画は破棄する | 表示 |
+
+### 落書きの置き方(BackgroundSketch.Slot)
+- 区画 i は `[i·DoodleSpacing, (i+1)·DoodleSpacing)`。乱数のシードは `seed * 7919 + i * 104729 + layer`(layer は落書き 0、裏写り 1)。ランのシードを使うので、ランごとに違い、巻き戻しても同じ
+- 置く確率 `lerp(DoodleRateEasy, DoodleRateHard, Course.Difficulty(区画の中央))`
+- 位置:x は区画の 20〜80%、y は `[DoodleMinY, DoodleMaxY]`。大きさ(全体の倍率)0.6〜1.0。種類は8種類から等しく選ぶ
+- 落書きの線の形は、大きさ 1 のとき原点を中心に半径 0.6 の円に収まる(倍率を掛けても `DoodleMinY` より下にはみ出さないよう、y の下限は中心の位置に倍率 × 0.6 を足して決める)
+
+### 裏写り
+- 区画は「奥の座標」u で数える。u = x − カメラの x × (1 − `ShowThroughParallax`)。奥の層の Transform を毎フレーム x = カメラの x × (1 − `ShowThroughParallax`) に動かし、区画をその中の u に置く(カメラが Δ 動くと、奥の層は画面上で Δ × `ShowThroughParallax` だけ動いて見える)
+- 置く確率は `DoodleRateHard`、y は 1.5〜7.5、倍率 1.2〜1.8、左右反転(x 倍率 −1)、不透明度 `ShowThroughAlpha`、描画順は罫線(−10)より奥の −12
+
+### 描き方
+- 線の太さ 0.035、かすれ線は付けない(線の数を減らす)。色は鉛筆(Ink)に不透明度 `DoodleAlpha`
+- 揺れはコースと同じく `BoilFps` で、コマが変わったときだけ描き直す
+- 描画順は罫線より手前、コースより奥の −8
+
 ## 6.58 UI の描画(FLOW-01, UI-02〜04, UI-07, UI-08, UI-12)
 
 | ファイル | 役割 | 種類 |
@@ -450,6 +472,12 @@ stateDiagram-v2
 | JumpHintSeconds | 1.2 | 秒 | ジャンプの案内を出し始める、次の障害物までの時間 |
 | RewindHintWaitTime | 4 | 秒 | 巻き戻しを覚えるまでの、ミス画面で待つ時間 |
 | RewindPoseTime | 0.5 | 秒 | 巻き戻しのポーズと残像の長さ(FX-09) |
+| DoodleSpacing | 9 | unit | 落書きを置くかどうか決める区画の幅(VISUAL-19) |
+| DoodleMinY / DoodleMaxY | 3.8 / 7.5 | unit | 落書きを置く高さの範囲 |
+| DoodleRateEasy / DoodleRateHard | 0.3 / 0.8 | 割合 | 区画に落書きを置く割合(難しさ 0 / 1) |
+| DoodleAlpha | 0.4 | 不透明度 | 落書きの濃さ |
+| ShowThroughAlpha | 0.08 | 不透明度 | 裏写りの濃さ(VISUAL-20) |
+| ShowThroughParallax | 0.5 | 倍 | 裏写りが流れる速さ(コースに対する倍率) |
 | CrumbLife | 1.2 | 秒 | 消しゴムのかすが消えるまでの時間(FX-10) |
 | SkipPoseTime | 0.35 | 秒 | スキップポーズの長さ(RunRules 内) |
 | GameOverInputDelay | 0.6 | 秒 | 結果画面で入力を受け付けない時間(RunRules 内) |
