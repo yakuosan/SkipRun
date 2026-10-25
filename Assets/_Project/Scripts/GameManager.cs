@@ -19,6 +19,7 @@ namespace SkipRun
         CourseView courseView;
         PaperBackground paper;
         FlipView figure;
+        readonly FlipView[] ghosts = new FlipView[3]; // 巻き戻しの残像(FX-09)
         GameUI ui;
         FxView fx;
         AudioView audioView;
@@ -52,6 +53,11 @@ namespace SkipRun
             paper = new GameObject("Paper").AddComponent<PaperBackground>();
             courseView = new GameObject("Course").AddComponent<CourseView>();
             figure = new GameObject("Player").AddComponent<FlipView>();
+            for (int k = 0; k < ghosts.Length; k++)
+            {
+                ghosts[k] = new GameObject("RewindGhost").AddComponent<FlipView>();
+                ghosts[k].gameObject.SetActive(false);
+            }
             fx = new GameObject("Fx").AddComponent<FxView>();
             audioView = gameObject.AddComponent<AudioView>();
             ui = new GameObject("UI", typeof(RectTransform)).AddComponent<GameUI>();
@@ -68,7 +74,12 @@ namespace SkipRun
                 ui.PlayPageFlip(side, CaptureScreen());
                 audioView.Play(side == Side.Right ? Sfx.Skip : Sfx.Rewind);
                 if (side == Side.Right) Learn(ref tutorial.SkipLearned);
-                else Learn(ref tutorial.RewindLearned);
+                else
+                {
+                    Learn(ref tutorial.RewindLearned);
+                    // 消しゴムのかすは、ページがめくれ終わってからはじける(FX-10)
+                    fx.EraserCrumbs(new Vector2(rules.PlayerX, 0.9f), Time.time + Tuning.FlipEffectDuration, Timeline.Speed(rules.Time));
+                }
             };
             rules.Missed += () =>
             {
@@ -187,6 +198,23 @@ namespace SkipRun
             if (snapshot != null) Destroy(snapshot);
         }
 
+        // 巻き戻しの残像:主人公の前から近づきながら消える(FX-09)
+        void UpdateGhosts(float dt, float x, float y, float runSpeed)
+        {
+            bool show = rules.State == RunState.Running && rules.RewindPoseTimer > 0f;
+            float p = 1f - rules.RewindPoseTimer / Tuning.RewindPoseTime;
+            for (int k = 0; k < ghosts.Length; k++)
+            {
+                var g = FxMath.RewindGhost(k, p);
+                bool visible = show && g.Alpha > 0.01f;
+                if (ghosts[k].gameObject.activeSelf != visible) ghosts[k].gameObject.SetActive(visible);
+                if (!visible) continue;
+                ghosts[k].transform.position = new Vector3(x + g.Offset, y, 0.1f);
+                ghosts[k].Animate(dt, FlipPoseKind.Rewind, runSpeed, false, Time.time + k * 0.05f);
+                ghosts[k].SetAlpha(g.Alpha);
+            }
+        }
+
         void UpdateView(float dt)
         {
             var player = rules.Player;
@@ -198,6 +226,7 @@ namespace SkipRun
             if (rules.State == RunState.Title) pose = FlipPoseKind.Idle;
             else if (rules.State == RunState.Miss || rules.State == RunState.GameOver) pose = FlipPoseKind.Miss;
             else if (rules.SkipPoseTimer > 0f) pose = FlipPoseKind.Skip;
+            else if (rules.RewindPoseTimer > 0f) pose = FlipPoseKind.Rewind;
             else if (!player.Grounded) pose = FlipPoseKind.Jump;
             else pose = FlipPoseKind.Run;
             float runSpeed = running ? Timeline.Speed(rules.Time) : 0f;
@@ -205,6 +234,7 @@ namespace SkipRun
             // ジャンプ・着地の伸び縮み。足元を中心に伸び縮みさせる(FX-01, FX-02)
             float squashT = Time.time - squashStart;
             figure.transform.localScale = new Vector3(FxMath.Squash(squashT, squashX), FxMath.Squash(squashT, squashY), 1f);
+            UpdateGhosts(dt, x, player.Y, runSpeed);
             fx.Tick(Time.time);
 
             // 画面比率は毎フレーム読み直すので、ウィンドウのサイズが変わっても次のフレームで追従する

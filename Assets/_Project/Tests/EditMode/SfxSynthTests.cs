@@ -15,7 +15,7 @@ namespace SkipRun.Tests
         [TestCase(Sfx.Coin, 0.25f)]
         [TestCase(Sfx.Gauge, 0.35f)]
         [TestCase(Sfx.Skip, 0.4f)]
-        [TestCase(Sfx.Rewind, 0.4f)]
+        [TestCase(Sfx.Rewind, 0.58f)]
         [TestCase(Sfx.Miss, 0.2f)]
         [TestCase(Sfx.GameOver, 0.3f)]
         [TestCase(Sfx.NewBest, 0.7f)]
@@ -57,16 +57,33 @@ namespace SkipRun.Tests
         }
 
         [Test]
-        public void SOUND_01_巻き戻しの音はスキップの音の逆再生()
+        public void SOUND_01_巻き戻しの音はスキップの音の逆再生から始まる()
         {
+            // 消しゴムの音が重なる 0.28 秒までは、スキップの音を逆にしたもの(音量はそろえ直すので比で比べる)
             var skip = SfxSynth.Generate(Sfx.Skip);
             var rewind = SfxSynth.Generate(Sfx.Rewind);
-            Assert.That(rewind.Length, Is.EqualTo(skip.Length));
-            for (int i = 0; i < skip.Length; i += 97)
+            int until = (int)(0.27f * SfxSynth.SampleRate);
+            int peakAt = 0;
+            for (int i = 1; i < until; i++) if (Mathf.Abs(skip[skip.Length - 1 - i]) > Mathf.Abs(skip[skip.Length - 1 - peakAt])) peakAt = i;
+            float ratio = rewind[peakAt] / skip[skip.Length - 1 - peakAt];
+            Assert.That(ratio, Is.InRange(0.3f, 1.5f));
+            for (int i = 200; i < until; i += 97)
             {
-                Assert.That(rewind[i], Is.EqualTo(skip[skip.Length - 1 - i]).Within(1e-5f), $"i={i}");
+                Assert.That(rewind[i], Is.EqualTo(skip[skip.Length - 1 - i] * ratio).Within(1e-3f), $"i={i}");
             }
         }
+
+        [Test]
+        public void SOUND_01_巻き戻しの音の後半に消しゴムの音が重なる()
+        {
+            // 0.4 秒(めくる音の終わり)より後にも、はっきりした音が残っている
+            var rewind = SfxSynth.Generate(Sfx.Rewind);
+            int from = (int)(0.42f * SfxSynth.SampleRate), to = (int)(0.55f * SfxSynth.SampleRate);
+            float peak = 0f;
+            for (int i = from; i < to; i++) peak = Mathf.Max(peak, Mathf.Abs(rewind[i]));
+            Assert.That(peak, Is.GreaterThan(0.1f));
+        }
+
 
         [Test]
         public void SOUND_01_スキップの音はページをめくるように何度も鳴る()

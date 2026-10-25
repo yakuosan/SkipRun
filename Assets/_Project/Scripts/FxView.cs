@@ -12,7 +12,7 @@ namespace SkipRun
         const float JumpLife = 0.2f, DustLife = 0.25f, CoinLife = 0.35f;
         const int CoinDots = 6;
 
-        enum Kind { JumpMark, Dust, Coin }
+        enum Kind { JumpMark, Dust, Coin, Crumb }
 
         struct Effect
         {
@@ -20,6 +20,7 @@ namespace SkipRun
             public Vector2 Origin;
             public float Start;
             public int Seed;
+            public float Carry; // 消しゴムのかすが引き継ぐ走る速さ
         }
 
         readonly List<Effect> effects = new List<Effect>();
@@ -40,6 +41,9 @@ namespace SkipRun
         public void JumpMarks(Vector2 feet, float time) => Add(Kind.JumpMark, feet, time);
         public void LandDust(Vector2 feet, float time) => Add(Kind.Dust, feet, time);
         public void CoinBurst(Vector2 position, float time) => Add(Kind.Coin, position, time);
+        // 消しゴムのかす(FX-10)。start はページめくりが終わる時刻(それまでは描かない)
+        public void EraserCrumbs(Vector2 center, float start, float runSpeed) =>
+            effects.Add(new Effect { Kind = Kind.Crumb, Origin = center, Start = start, Seed = nextSeed++, Carry = runSpeed });
 
         void Add(Kind kind, Vector2 origin, float time) =>
             effects.Add(new Effect { Kind = kind, Origin = origin, Start = time, Seed = nextSeed++ });
@@ -51,6 +55,7 @@ namespace SkipRun
             foreach (var e in effects)
             {
                 float t = time - e.Start;
+                if (t < 0f) continue;
                 switch (e.Kind)
                 {
                     case Kind.JumpMark:
@@ -80,6 +85,15 @@ namespace SkipRun
                             Draw(Shapes.Circle, dot.Position, Vector2.one * 0.14f, Palette.Coin, dot.Alpha, 0f);
                         }
                         break;
+                    case Kind.Crumb:
+                        // 消しゴムのかす:灰色がかったピンクの小さな棒。地面に落ちると止まる(FX-10)
+                        for (int i = 0; i < FxMath.CrumbCount; i++)
+                        {
+                            var c = FxMath.Crumb(i, t, e.Origin, e.Seed, e.Carry);
+                            float length = 0.2f + 0.06f * (i % 3);
+                            Draw(Shapes.Circle, c.Position + new Vector2(0f, 0.045f), new Vector2(length, 0.09f), Palette.Eraser, c.Alpha, c.Angle);
+                        }
+                        break;
                 }
             }
             for (int i = used; i < PoolSize; i++) pool[i].enabled = false;
@@ -97,6 +111,7 @@ namespace SkipRun
             sr.transform.localRotation = Quaternion.Euler(0f, 0f, angle);
         }
 
-        static float Life(Kind kind) => kind == Kind.JumpMark ? JumpLife : kind == Kind.Dust ? DustLife : CoinLife;
+        static float Life(Kind kind) =>
+            kind == Kind.JumpMark ? JumpLife : kind == Kind.Dust ? DustLife : kind == Kind.Coin ? CoinLife : Tuning.CrumbLife;
     }
 }

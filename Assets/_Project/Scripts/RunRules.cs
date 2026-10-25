@@ -29,6 +29,7 @@ namespace SkipRun
         public int Coins { get; private set; }
         public float InvincibleTimer { get; private set; }
         public float SkipPoseTimer { get; private set; }
+        public float RewindPoseTimer { get; private set; } // 巻き戻しのポーズ(FX-09)
         public float StateTimer { get; private set; }
         public float FreezeTimer { get; private set; }    // ページめくり演出の残り時間(FLOW-07)
 
@@ -113,6 +114,7 @@ namespace SkipRun
             BestTimeInRun = Mathf.Max(BestTimeInRun, Time);
             InvincibleTimer = Mathf.Max(0f, InvincibleTimer - dt);
             SkipPoseTimer = Mathf.Max(0f, SkipPoseTimer - dt);
+            RewindPoseTimer = Mathf.Max(0f, RewindPoseTimer - dt);
 
             float x = PlayerX;
             // 無敵中は穴の上でも地面があることにする(スキップ先が穴でも落ちない)
@@ -135,6 +137,7 @@ namespace SkipRun
             Player.ResetAt(0f);
             InvincibleTimer = Tuning.InvincibleTime;
             SkipPoseTimer = SkipPoseTime;
+            RewindPoseTimer = 0f;
             FreezeTimer = Tuning.FlipEffectDuration;
             Seeked?.Invoke(Side.Right);
         }
@@ -145,6 +148,8 @@ namespace SkipRun
             Time = Mathf.Max(0f, Time - Tuning.SkipSeconds);
             Player.ResetAt(0f);
             InvincibleTimer = Tuning.InvincibleTime;
+            RewindPoseTimer = Tuning.RewindPoseTime;
+            SkipPoseTimer = 0f;
             State = RunState.Running;
             FreezeTimer = Tuning.FlipEffectDuration;
             Seeked?.Invoke(Side.Left);
@@ -177,6 +182,7 @@ namespace SkipRun
             Coins = 0;
             InvincibleTimer = 0f;
             SkipPoseTimer = 0f;
+            RewindPoseTimer = 0f;
             StateTimer = 0f;
             FreezeTimer = 0f;
             Player.ResetAt(0f);

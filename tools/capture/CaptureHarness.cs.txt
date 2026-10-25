@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -252,10 +253,14 @@ namespace SkipRun.EditorTools
             {
                 var course = new Course(42);
                 float x = Tuning.ChunkLength * 2f + 4f;
-                var shots = new[] { "a_land", "b_jump", "c_coin", "d_gauge_pop", "e_result_drop", "f_new_best" };
+                var shots = new[] { "a_land", "b_jump", "c_coin", "d_gauge_pop", "e_result_drop", "f_new_best",
+                    "g_rewind_0.00", "g_rewind_0.12", "g_rewind_0.25", "g_rewind_0.40", "g_rewind_0.70", "g_rewind_1.10" };
                 foreach (var shot in shots)
                 {
-                    const int w = 540, h = 960;
+                    // 巻き戻し(FX-09、FX-10):ページめくりが終わってからの経過時間ごと。残像とかすが収まるよう横長で写す
+                    bool rewind = shot.StartsWith("g_rewind");
+                    float rt0 = rewind ? float.Parse(shot.Substring(9), System.Globalization.CultureInfo.InvariantCulture) : 0f;
+                    int w = rewind ? 960 : 540, h = rewind ? 540 : 960;
                     var rt = new RenderTexture(w, h, 24);
                     var cam = new GameObject("Cam").AddComponent<Camera>();
                     cam.orthographic = true;
@@ -264,9 +269,10 @@ namespace SkipRun.EditorTools
                     cam.targetTexture = rt;
                     var frame = CameraFraming.Compute(x, (float)w / h, 8f);
                     // 演出が見やすいよう、主人公のまわりを寄りで写す
+                    float camX = rewind ? x - 0.3f : x + 0.5f;
                     cam.orthographicSize = 2.2f;
-                    cam.transform.position = new Vector3(x + 0.5f, 1.2f, -10f);
-                    frame = new CameraFrame { CenterX = x + 0.5f, CenterY = 1.2f, HalfHeight = 2.2f, HalfWidth = 2.2f * w / h };
+                    cam.transform.position = new Vector3(camX, 1.2f, -10f);
+                    frame = new CameraFrame { CenterX = camX, CenterY = 1.2f, HalfHeight = 2.2f, HalfWidth = 2.2f * w / h };
 
                     var paper = new GameObject("Paper").AddComponent<PaperBackground>();
                     paper.Refresh(frame);
@@ -278,7 +284,7 @@ namespace SkipRun.EditorTools
                     var fx = new GameObject("Fx").AddComponent<FxView>();
                     typeof(FxView).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(fx, null);
 
-                    var pose = shot == "b_jump" ? FlipPoseKind.Jump : FlipPoseKind.Run;
+                    var pose = shot == "b_jump" ? FlipPoseKind.Jump : rewind && rt0 < Tuning.RewindPoseTime ? FlipPoseKind.Rewind : FlipPoseKind.Run;
                     for (int i = 0; i < 30; i++) flip.Animate(1f / 30f, pose, 8f, false, 0.01f);
                     float y = shot == "b_jump" ? 0.5f : 0f;
                     flip.transform.position = new Vector3(x, y, 0f);
@@ -287,7 +293,27 @@ namespace SkipRun.EditorTools
                     if (shot == "a_land") fx.LandDust(new Vector2(x, 0f), 0f);
                     if (shot == "b_jump") fx.JumpMarks(new Vector2(x, 0f), 0f);
                     if (shot == "c_coin") fx.CoinBurst(new Vector2(x + 0.6f, 1.2f), 0f);
-                    fx.Tick(shot == "c_coin" ? 0.1f : 0.06f);
+                    var ghosts = new List<GameObject>();
+                    if (rewind)
+                    {
+                        // 主人公は走り続けるので、かすを出した場所は主人公の後ろに置いていかれる
+                        float start = x - 8f * rt0;
+                        fx.EraserCrumbs(new Vector2(start, 0.9f), 0f, 8f);
+                        fx.Tick(rt0);
+                        float p = rt0 / Tuning.RewindPoseTime;
+                        for (int k = 0; k < 3; k++)
+                        {
+                            var g = FxMath.RewindGhost(k, p);
+                            if (g.Alpha <= 0.01f) continue;
+                            var ghost = new GameObject("Ghost").AddComponent<FlipView>();
+                            typeof(FlipView).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ghost, null);
+                            for (int i = 0; i < 30; i++) ghost.Animate(1f / 30f, FlipPoseKind.Rewind, 8f, false, 0.01f + k * 0.05f);
+                            ghost.SetAlpha(g.Alpha);
+                            ghost.transform.position = new Vector3(x + g.Offset, 0f, 0.1f);
+                            ghosts.Add(ghost.gameObject);
+                        }
+                    }
+                    else fx.Tick(shot == "c_coin" ? 0.1f : 0.06f);
 
                     GameObject uiGo = null;
                     if (shot.StartsWith("d") || shot.StartsWith("e") || shot.StartsWith("f"))
@@ -326,6 +352,7 @@ namespace SkipRun.EditorTools
                     File.WriteAllBytes(Path.Combine(outDir, $"{shot}.png"), tex.EncodeToPNG());
                     foreach (var go in new[] { cam.gameObject, paper.gameObject, view.gameObject, flip.gameObject, fx.gameObject, uiGo })
                         if (go != null) Object.DestroyImmediate(go);
+                    foreach (var go in ghosts) Object.DestroyImmediate(go);
                 }
                 Debug.Log("[Capture] fx done");
                 EditorApplication.Exit(0);

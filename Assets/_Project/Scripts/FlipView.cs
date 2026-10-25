@@ -18,6 +18,9 @@ namespace SkipRun
 
         readonly List<Stroke> strokes = new List<Stroke>();
         readonly List<Renderer> renderers = new List<Renderer>();
+        readonly List<(LineRenderer line, Color color)> lineColors = new List<(LineRenderer, Color)>();
+        readonly List<(SpriteRenderer sprite, Color color)> spriteColors = new List<(SpriteRenderer, Color)>();
+        float alpha = 1f;
         readonly List<Vector2> controls = new List<Vector2>();
         readonly List<Vector3> points = new List<Vector3>();
         readonly Vector2[] scarf = new Vector2[Tuning.ScarfSegments + 1];
@@ -55,6 +58,20 @@ namespace SkipRun
             armNear = NewStroke("ArmNear", w * 0.9f, OrderNear, 1f);
 
             renderers.AddRange(GetComponentsInChildren<Renderer>());
+            foreach (var r in renderers)
+            {
+                if (r is LineRenderer line) lineColors.Add((line, line.startColor));
+                else if (r is SpriteRenderer sprite) spriteColors.Add((sprite, sprite.color));
+            }
+        }
+
+        // 全体の不透明度(巻き戻しの残像に使う、FX-09)
+        public void SetAlpha(float value)
+        {
+            if (Mathf.Approximately(alpha, value)) return;
+            alpha = value;
+            foreach (var (line, color) in lineColors) line.startColor = line.endColor = new Color(color.r, color.g, color.b, color.a * value);
+            foreach (var (sprite, color) in spriteColors) sprite.color = new Color(color.r, color.g, color.b, color.a * value);
         }
 
         void OnDestroy()
@@ -65,6 +82,8 @@ namespace SkipRun
         public void Animate(float dt, FlipPoseKind kind, float runSpeed, bool blink, float time)
         {
             if (kind == FlipPoseKind.Run) runPhase += dt * runSpeed * Tuning.RunCycleRate;
+            // 巻き戻しは足を逆回しにする。止まっていても回るように、最低でも走り始めの速さで速めに回す(FX-09)
+            if (kind == FlipPoseKind.Rewind) runPhase -= dt * Mathf.Max(runSpeed, Tuning.BaseSpeed) * Tuning.RunCycleRate * 1.8f;
             float blend = 1f - Mathf.Exp(-Tuning.PoseBlendRate * dt);
             pose = FlipPose.Lerp(pose, FlipPoses.Get(kind, runPhase), blend);
             scarfWeights = ScarfWeights.Lerp(scarfWeights, ScarfWeights.For(kind), blend);

@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace SkipRun.Tests
 {
-    // 要件 FX-01〜07 / 設計 6.59「計算(FxMath)」
+    // 要件 FX-01〜10 / 設計 6.59「計算(FxMath)」
     public class FxMathTests
     {
         const float Eps = 1e-4f;
@@ -83,6 +83,73 @@ namespace SkipRun.Tests
                 Assert.That(top.y, Is.GreaterThan(0.95f), $"i={i}");
                 Assert.That(bottom.y, Is.LessThan(0.05f), $"i={i}");
                 Assert.That(top.x, Is.InRange(0f, 1f));
+            }
+        }
+    
+        [Test]
+        public void FX_09_残像は前から主人公に近づきながら消える()
+        {
+            for (int k = 0; k < 3; k++)
+            {
+                var start = FxMath.RewindGhost(k, 0f);
+                var end = FxMath.RewindGhost(k, 1f);
+                Assert.That(start.Offset, Is.EqualTo(0.7f * (k + 1)).Within(Eps), "最初は主人公の前にいる");
+                Assert.That(start.Alpha, Is.EqualTo(0.45f - 0.12f * k).Within(Eps), "遠いほどうすい");
+                Assert.That(end.Offset, Is.EqualTo(0f).Within(Eps));
+                Assert.That(end.Alpha, Is.EqualTo(0f).Within(Eps));
+                float previous = float.MaxValue;
+                for (float p = 0f; p <= 1f; p += 0.05f)
+                {
+                    float offset = FxMath.RewindGhost(k, p).Offset;
+                    Assert.That(offset, Is.LessThanOrEqualTo(previous + Eps), "近づく向きにだけ動く");
+                    previous = offset;
+                }
+            }
+        }
+
+        [Test]
+        public void FX_10_消しゴムのかすは後ろ上へはじけて地面より下に行かない()
+        {
+            for (int seed = 0; seed < 20; seed++)
+            {
+                for (int i = 0; i < FxMath.CrumbCount; i++)
+                {
+                    var early = FxMath.Crumb(i, 0.05f, Vector2.zero, seed);
+                    Assert.That(early.Position.x, Is.LessThan(0f), "後ろへ");
+                    Assert.That(early.Position.y, Is.GreaterThan(0f), "上へ");
+                    for (float t = 0f; t <= Tuning.CrumbLife; t += 0.02f)
+                    {
+                        Assert.That(FxMath.Crumb(i, t, Vector2.zero, seed).Position.y, Is.GreaterThanOrEqualTo(-Eps), $"seed={seed} i={i} t={t}");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void FX_10_消しゴムのかすは走る速さを引き継ぎ主人公から見て後ろへ流れる()
+        {
+            const float run = 10f;
+            for (int i = 0; i < FxMath.CrumbCount; i++)
+            {
+                var c = FxMath.Crumb(i, 0.2f, Vector2.zero, 5, run);
+                Assert.That(c.Position.x, Is.GreaterThan(0f), "空中では前へ運ばれる");
+                Assert.That(c.Position.x, Is.LessThan(run * 0.2f), "主人公よりは遅い");
+            }
+        }
+
+        [Test]
+        public void FX_10_消しゴムのかすは地面に落ちたら止まりCrumbLifeで消える()
+        {
+            var center = new Vector2(10f, 0.8f);
+            for (int i = 0; i < FxMath.CrumbCount; i++)
+            {
+                var a = FxMath.Crumb(i, 0.9f, center, 3);
+                var b = FxMath.Crumb(i, 1.0f, center, 3);
+                Assert.That(a.Position.y, Is.EqualTo(0f).Within(Eps), "0.9秒までには地面に落ちている");
+                Assert.That(b.Position.x, Is.EqualTo(a.Position.x).Within(Eps), "落ちたら動かない");
+                Assert.That(b.Angle, Is.EqualTo(a.Angle).Within(Eps), "落ちたら回らない");
+                Assert.That(FxMath.Crumb(i, 0.5f, center, 3).Alpha, Is.EqualTo(1f).Within(Eps));
+                Assert.That(FxMath.Crumb(i, Tuning.CrumbLife, center, 3).Alpha, Is.EqualTo(0f).Within(Eps));
             }
         }
     }

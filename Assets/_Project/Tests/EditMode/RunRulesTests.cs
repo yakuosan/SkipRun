@@ -248,6 +248,28 @@ namespace SkipRun.Tests
         }
 
         [Test]
+        public void FX_09_巻き戻すと巻き戻しのポーズが始まりめくりの後に減る()
+        {
+            var rules = Running();
+            RunUntilMiss(rules);
+            rules.Update(Dt, RewindInput);
+            Assert.That(rules.RewindPoseTimer, Is.EqualTo(Tuning.RewindPoseTime));
+            // ページめくりの間は減らない
+            Wait(rules, Tuning.FlipEffectDuration - 2f * Dt);
+            Assert.That(rules.RewindPoseTimer, Is.EqualTo(Tuning.RewindPoseTime));
+            Wait(rules, Tuning.RewindPoseTime + 0.2f);
+            Assert.That(rules.RewindPoseTimer, Is.EqualTo(0f));
+        }
+
+        [Test]
+        public void FX_09_スキップでは巻き戻しのポーズにならない()
+        {
+            var rules = Running();
+            rules.Update(Dt, SkipInput);
+            Assert.That(rules.RewindPoseTimer, Is.EqualTo(0f));
+        }
+
+        [Test]
         public void REWIND_03_プレイ中の左ダブルタップでは巻き戻さない()
         {
             var rules = Running();
