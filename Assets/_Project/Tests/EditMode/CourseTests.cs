@@ -275,6 +275,15 @@ namespace SkipRun.Tests
         }
 
         [Test]
+        public void ONB_02_次の障害物までの距離がわかる()
+        {
+            var course = CourseWithFirstItem(ItemType.Block, out var block);
+            var first = Chunks(course).SelectMany(c => c.Items).Where(i => i.Type == ItemType.Block || i.Type == ItemType.Hole).OrderBy(i => i.X).First();
+            Assert.That(course.DistanceToNextObstacle(first.X - 3f), Is.EqualTo(3f).Within(1e-3f));
+            Assert.That(course.DistanceToNextObstacle(first.X + 0.1f), Is.LessThanOrEqualTo(0.001f), "障害物の上にいるときは 0");
+        }
+
+        [Test]
         public void UI_04_AD壁までの距離がわかる()
         {
             var course = CourseWithFirstItem(ItemType.AdWall, out var wall);

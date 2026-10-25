@@ -91,6 +91,21 @@ namespace SkipRun
             return float.PositiveInfinity;
         }
 
+        // 次のブロックか穴までの距離(ONB-02)。障害物の上にいるときは 0
+        public float DistanceToNextObstacle(float x)
+        {
+            int first = ChunkIndexAt(x);
+            for (int i = first; i <= first + 3; i++)
+            {
+                foreach (var item in GetChunk(i).Items)
+                {
+                    if ((item.Type == ItemType.Block || item.Type == ItemType.Hole) && item.X + item.Width > x)
+                        return Mathf.Max(0f, item.X - x);
+                }
+            }
+            return float.PositiveInfinity;
+        }
+
         Chunk Generate(int index)
         {
             var chunk = new Chunk { Index = index, Start = index * Tuning.ChunkLength };

@@ -478,5 +478,16 @@ namespace SkipRun.Tests
             coins = Tuning.CoinsPerGauge - 1;
             Assert.That(RunRules.ApplyCoin(ref gauge, ref coins), Is.False, "最大のときは増えない");
         }
+
+        [Test]
+        public void ONB_04_ミス画面で待つ時間を変えられる()
+        {
+            var rules = Running();
+            rules.MissWaitTime = Tuning.RewindHintWaitTime;
+            RunUntilMiss(rules);
+            Assert.That(rules.StateTimer, Is.EqualTo(Tuning.RewindHintWaitTime));
+            Wait(rules, Tuning.MissWaitTime + 0.2f);
+            Assert.That(rules.State, Is.EqualTo(RunState.Miss), "延ばした時間のあいだは待つ");
+        }
     }
 }

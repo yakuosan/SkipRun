@@ -32,10 +32,13 @@ namespace SkipRun
         public float StateTimer { get; private set; }
         public float FreezeTimer { get; private set; }    // ページめくり演出の残り時間(FLOW-07)
 
+        // ミス画面で巻き戻しを待つ時間。巻き戻しを覚えるまでは長くする(ONB-04)
+        public float MissWaitTime { get; set; } = Tuning.MissWaitTime;
+
         public float Score => BestTimeInRun;
         public float PlayerX => Timeline.Distance(Time);
         public bool Invincible => InvincibleTimer > 0f;
-        public float MissTimeRatio => StateTimer / Tuning.MissWaitTime;
+        public float MissTimeRatio => StateTimer / MissWaitTime;
 
         public event Action RunStarted;
         public event Action<int> CoinCollected;
@@ -150,7 +153,7 @@ namespace SkipRun
         void Miss()
         {
             State = RunState.Miss;
-            StateTimer = Gauge > 0 ? Tuning.MissWaitTime : NoGaugeMissTime;
+            StateTimer = Gauge > 0 ? MissWaitTime : NoGaugeMissTime;
             Missed?.Invoke();
         }
 

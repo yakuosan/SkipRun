@@ -31,6 +31,9 @@ namespace SkipRun
             { "TXT-32", ("BEST {0}", "ベスト {0}") },
             { "TXT-33", ("NEW BEST!", "ベスト更新!") },
             { "TXT-34", ("Tap to replay", "タップしてもう一度見る") },
+            { "TXT-40", ("Tap to jump!", "タップでジャンプ!") },
+            { "TXT-41", ("Double-tap right to skip!", "右側をダブルタップでスキップ!") },
+            { "TXT-43", ("Gauge +1! Use it to skip", "ゲージ +1!スキップに使える") },
         };
 
         public static IEnumerable<string> Ids => Table.Keys;

@@ -42,8 +42,8 @@ case $MODE in
     echo "$OUT/sheet_course_portrait.png"; echo "$OUT/sheet_course_landscape.png" ;;
   ui)
     run ui RunUi
-    (cd "$OUT/ui" && swift "$D/sheet.swift" "$OUT/sheet_ui_portrait.png" 5 0.5 English_portrait_*.png Japanese_portrait_*.png \
-      && swift "$D/sheet.swift" "$OUT/sheet_ui_landscape.png" 3 0.5 English_landscape_*.png)
+    (cd "$OUT/ui" && swift "$D/sheet.swift" "$OUT/sheet_ui_portrait.png" 8 0.5 English_portrait_*.png Japanese_portrait_*.png \
+      && swift "$D/sheet.swift" "$OUT/sheet_ui_landscape.png" 4 0.5 English_landscape_*.png)
     echo "$OUT/sheet_ui_portrait.png"; echo "$OUT/sheet_ui_landscape.png" ;;
   fx)
     run fx RunFx
