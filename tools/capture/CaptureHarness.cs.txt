@@ -322,5 +322,144 @@ namespace SkipRun.EditorTools
                 EditorApplication.Exit(1);
             }
         }
+
+        // 公開用のサムネイルとアイコン(REL-01)。ゲームの絵を描き、その「ページ」の角がめくれて次のページがのぞく構図にする
+        public static void RunArt()
+        {
+            string outDir = System.Environment.GetEnvironmentVariable("CAPTURE_OUT") ?? "capture";
+            Directory.CreateDirectory(outDir);
+            try
+            {
+                var course = new Course(42);
+                var block = Enumerable.Range(0, 80).SelectMany(i => course.GetChunk(i).Items).First(it => it.Type == ItemType.Block);
+                // 主人公はブロックの真上を跳び越える途中。ブロックの上のコインは主人公と重なるので描かない
+                float fx = block.X + block.Width * 0.5f - 0.35f, fy = block.Height + 0.1f;
+                var hidden = new System.Collections.Generic.HashSet<int>(Enumerable.Range(0, 80).SelectMany(i => course.GetChunk(i).Items)
+                    .Where(it => it.Type == ItemType.Coin && Mathf.Abs(it.X + it.Width * 0.5f - (block.X + block.Width * 0.5f)) < 1.5f).Select(it => it.Id));
+                // (名前, 幅, 高さ, カメラ中心 x, カメラ中心 y, カメラの縦の半分, タイトルの大きさ(幅に対する割合、0 で文字なし), めくれ具合)
+                var shots = new (string name, int w, int h, float cx, float cy, float half, float title, float curl)[]
+                {
+                    ("thumbnail_1280x720", 1280, 720, fx + 2.2f, 2.24f, 3.2f, 0.11f, 0.28f),
+                    ("thumbnail_1280x720_notext", 1280, 720, fx + 2.2f, 2.24f, 3.2f, 0f, 0.28f),
+                    ("thumbnail_720x1280", 720, 1280, fx + 0.9f, 2.52f, 3.6f, 0.165f, 0.3f),
+                    ("icon_1024", 1024, 1024, fx + 0.35f, fy + 0.85f, 1.35f, 0f, 0.3f),
+                };
+                foreach (var shot in shots)
+                {
+                    float aspect = (float)shot.w / shot.h;
+
+                    // 1. ゲームの絵を描く(主人公はブロックを跳び越える途中)
+                    var sceneRt = new RenderTexture(shot.w, shot.h, 24);
+                    var cam = new GameObject("Cam").AddComponent<Camera>();
+                    cam.orthographic = true;
+                    cam.clearFlags = CameraClearFlags.SolidColor;
+                    cam.backgroundColor = Palette.Paper;
+                    cam.cullingMask = 1; // Default レイヤーだけ(UI は描かない)
+                    cam.targetTexture = sceneRt;
+                    cam.orthographicSize = shot.half;
+                    cam.transform.position = new Vector3(shot.cx, shot.cy, -10f);
+                    var frame = new CameraFrame { CenterX = shot.cx, CenterY = shot.cy, HalfHeight = shot.half, HalfWidth = shot.half * aspect };
+                    var paper = new GameObject("Paper").AddComponent<PaperBackground>();
+                    paper.Refresh(frame);
+                    var view = new GameObject("Course").AddComponent<CourseView>();
+                    view.Init(course, id => hidden.Contains(id));
+                    view.Refresh(frame.Left - 2f, frame.Right + 2f, 0.01f);
+                    var flip = new GameObject("Player").AddComponent<FlipView>();
+                    typeof(FlipView).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(flip, null);
+                    for (int i = 0; i < 40; i++) flip.Animate(1f / 30f, FlipPoseKind.Jump, 8f, false, 0.01f);
+                    flip.transform.position = new Vector3(fx, fy, 0f);
+                    cam.Render();
+
+                    // 2. その絵をページにして、右下の角をめくる。下には次の白紙のページ
+                    const int uiLayer = 5;
+                    var finalRt = new RenderTexture(shot.w, shot.h, 24);
+                    var uiCam = new GameObject("UICam").AddComponent<Camera>();
+                    uiCam.orthographic = true;
+                    uiCam.clearFlags = CameraClearFlags.SolidColor;
+                    uiCam.backgroundColor = Palette.Paper;
+                    uiCam.cullingMask = 1 << uiLayer;
+                    uiCam.targetTexture = finalRt;
+                    uiCam.transform.position = new Vector3(1000f, 1000f, -10f);
+
+                    var canvasGo = new GameObject("ArtCanvas", typeof(RectTransform));
+                    var canvas = canvasGo.AddComponent<Canvas>();
+                    canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                    canvas.worldCamera = uiCam;
+                    canvas.planeDistance = 1f;
+                    canvasGo.AddComponent<CanvasScaler>(); // 1 px = 1 単位
+                    var root = (RectTransform)canvasGo.transform;
+
+                    RectTransform Full(string name)
+                    {
+                        var rt = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+                        rt.SetParent(root, false);
+                        rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
+                        return rt;
+                    }
+                    var nextPage = Full("NextPage").gameObject.AddComponent<RawImage>();
+                    nextPage.texture = PageFlipEffect.CreatePage(back: false);
+                    var backTex = PageFlipEffect.CreatePage(back: true);
+                    var shadow = Full("Shadow").gameObject.AddComponent<PageCurlGraphic>();
+                    var front = Full("Front").gameObject.AddComponent<PageCurlGraphic>();
+                    var back = Full("Back").gameObject.AddComponent<PageCurlGraphic>();
+                    shadow.Setup(PageCurlGraphic.Layer.Shadow, null, true);
+                    front.Setup(PageCurlGraphic.Layer.Front, sceneRt, true);
+                    back.Setup(PageCurlGraphic.Layer.Back, backTex, true);
+                    foreach (var g in new PageCurlGraphic[] { shadow, front, back }) g.SetProgress(shot.curl);
+
+                    if (shot.title > 0f)
+                    {
+                        // タイトル:左上に大きく、蛍光ピンクの下線
+                        float size = shot.w * shot.title;
+                        var titleRt = new GameObject("Title", typeof(RectTransform)).GetComponent<RectTransform>();
+                        titleRt.SetParent(root, false);
+                        titleRt.anchorMin = titleRt.anchorMax = new Vector2(0f, 1f);
+                        titleRt.pivot = new Vector2(0f, 1f);
+                        titleRt.anchoredPosition = new Vector2(shot.w * 0.06f, -shot.h * 0.07f);
+                        titleRt.sizeDelta = new Vector2(shot.w, size * 1.3f);
+                        var text = titleRt.gameObject.AddComponent<Text>();
+                        text.font = Shapes.Font;
+                        text.text = "FLIP RUN";
+                        text.fontSize = Mathf.RoundToInt(size);
+                        text.color = Palette.Ink;
+                        text.alignment = TextAnchor.UpperLeft;
+                        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+                        text.verticalOverflow = VerticalWrapMode.Overflow;
+                        titleRt.localRotation = Quaternion.Euler(0f, 0f, 3f);
+                        var lineRt = new GameObject("Underline", typeof(RectTransform)).GetComponent<RectTransform>();
+                        lineRt.SetParent(titleRt, false);
+                        lineRt.anchorMin = lineRt.anchorMax = new Vector2(0f, 1f);
+                        lineRt.pivot = new Vector2(0f, 1f);
+                        lineRt.anchoredPosition = new Vector2(0f, -size * 1.18f);
+                        lineRt.sizeDelta = Vector2.zero;
+                        var line = lineRt.gameObject.AddComponent<UIPencilLine>();
+                        line.color = Palette.Block;
+                        line.SetPath(new[] { new Vector2(size * 0.1f, 0f), new Vector2(size * 2.4f, size * 0.03f), new Vector2(size * 4.1f, -size * 0.02f) }, size * 0.09f, 77);
+                    }
+
+                    foreach (var t in canvasGo.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = uiLayer;
+                    typeof(CanvasScaler).GetMethod("Handle", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(canvasGo.GetComponent<CanvasScaler>(), null);
+                    Canvas.ForceUpdateCanvases();
+                    uiCam.Render();
+
+                    RenderTexture.active = finalRt;
+                    var tex = new Texture2D(shot.w, shot.h, TextureFormat.RGB24, false);
+                    tex.ReadPixels(new Rect(0, 0, shot.w, shot.h), 0, 0);
+                    tex.Apply();
+                    RenderTexture.active = null;
+                    File.WriteAllBytes(Path.Combine(outDir, $"{shot.name}.png"), tex.EncodeToPNG());
+
+                    foreach (var go in new[] { cam.gameObject, uiCam.gameObject, paper.gameObject, view.gameObject, flip.gameObject, canvasGo })
+                        Object.DestroyImmediate(go);
+                }
+                Debug.Log("[Capture] art done");
+                EditorApplication.Exit(0);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+                EditorApplication.Exit(1);
+            }
+        }
     }
 }

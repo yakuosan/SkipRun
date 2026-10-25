@@ -2,13 +2,14 @@
 # 実際の Unity の描画で、見た目を画像にする(開いている Unity には触れない)。
 # プロジェクトを一時フォルダに複製(APFS のクローンなので一瞬・容量もほぼ使わない)し、
 # バッチモードの Unity で描画して、コマを1枚の画像に並べる。
-#   使い方: tools/capture/capture.sh <page-flip|course|ui|fx> [出力フォルダ(省略時は tools/capture/out)]
+#   使い方: tools/capture/capture.sh <page-flip|course|ui|fx|art> [出力フォルダ(省略時は tools/capture/out)]
 #     page-flip:スキップ・巻き戻しのページめくり演出を 0.04 秒ごとに
 #     course   :コースの絵と主人公を、縦長・横長の画面で(線の揺れの2コマ分)
 #     ui       :UI の各画面(HUD・タイトル・ミス・ゲージ0のミス・結果)を英語と日本語で
 #     fx       :手触りの演出(着地・ジャンプ・コイン・ゲージ・結果・ベスト更新)の途中の瞬間
+#     art      :公開用のサムネイルとアイコン(docs/art/store にも置く)
 set -e
-MODE=${1:?page-flip / course / ui / fx のどれかを指定する}
+MODE=${1:?page-flip / course / ui / fx / art のどれかを指定する}
 D=$(cd $(dirname $0) && pwd); P=$(cd $D/../.. && pwd)
 OUT=${2:-$D/out}; CLONE=${CAPTURE_CLONE:-${TMPDIR:-/tmp}/flip-run-capture-clone}
 UNITY=/Applications/Unity/Hub/Editor/2022.3.62f3/Unity.app/Contents/MacOS/Unity
@@ -48,5 +49,10 @@ case $MODE in
     run fx RunFx
     (cd "$OUT/fx" && swift "$D/sheet.swift" "$OUT/sheet_fx.png" 3 0.5 *.png)
     echo "$OUT/sheet_fx.png" ;;
-  *) echo "page-flip / course / ui / fx のどれかを指定する"; exit 1 ;;
+  art)
+    run art RunArt
+    mkdir -p "$P/docs/art/store" && cp "$OUT"/art/*.png "$P/docs/art/store/"
+    sips -Z 512 "$P/docs/art/store/icon_1024.png" --out "$P/docs/art/store/icon_512.png" >/dev/null
+    ls "$P/docs/art/store" ;;
+  *) echo "page-flip / course / ui / fx / art のどれかを指定する"; exit 1 ;;
 esac
