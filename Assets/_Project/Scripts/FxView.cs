@@ -7,7 +7,7 @@ namespace SkipRun
     // スプライトを使い回し、位置と不透明度は FxMath と経過時間から毎フレーム決める
     public class FxView : MonoBehaviour
     {
-        const int PoolSize = 40;
+        const int PoolSize = 80;
         const int Order = 15; // 主人公の手前
         const float JumpLife = 0.2f, DustLife = 0.25f, CoinLife = 0.35f;
         const int CoinDots = 6;
@@ -86,12 +86,21 @@ namespace SkipRun
                         }
                         break;
                     case Kind.Crumb:
-                        // 消しゴムのかす:灰色がかったピンクの小さな棒。地面に落ちると止まる(FX-10)
+                        // 消しゴムのかす:小さな点を曲がった線の上に重ねて並べた、よじれた粒。地面に落ちると止まる(FX-10)
                         for (int i = 0; i < FxMath.CrumbCount; i++)
                         {
                             var c = FxMath.Crumb(i, t, e.Origin, e.Seed, e.Carry);
-                            float length = 0.2f + 0.06f * (i % 3);
-                            Draw(Shapes.Circle, c.Position + new Vector2(0f, 0.045f), new Vector2(length, 0.09f), Palette.Eraser, c.Alpha, c.Angle);
+                            var color = i % 2 == 0 ? Palette.Eraser : Palette.EraserDirty;
+                            int dots = 3 + i % 2;
+                            float bend = PencilLine.Noise(e.Seed, i, 0, 20) * 50f; // 粒ごとの曲がり具合(度)
+                            float rad = c.Angle * Mathf.Deg2Rad;
+                            var p = c.Position + new Vector2(0f, 0.03f);
+                            for (int d = 0; d < dots; d++)
+                            {
+                                Draw(Shapes.Circle, p, Vector2.one * (0.055f - 0.006f * d), color, c.Alpha, 0f);
+                                rad += bend * Mathf.Deg2Rad;
+                                p += new Vector2(Mathf.Cos(rad), Mathf.Sin(rad)) * 0.035f;
+                            }
                         }
                         break;
                 }

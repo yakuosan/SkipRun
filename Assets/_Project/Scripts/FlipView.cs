@@ -21,6 +21,7 @@ namespace SkipRun
         readonly List<(LineRenderer line, Color color)> lineColors = new List<(LineRenderer, Color)>();
         readonly List<(SpriteRenderer sprite, Color color)> spriteColors = new List<(SpriteRenderer, Color)>();
         float alpha = 1f;
+        bool ghost;
         readonly List<Vector2> controls = new List<Vector2>();
         readonly List<Vector3> points = new List<Vector3>();
         readonly Vector2[] scarf = new Vector2[Tuning.ScarfSegments + 1];
@@ -64,6 +65,9 @@ namespace SkipRun
                 else if (r is SpriteRenderer sprite) spriteColors.Add((sprite, sprite.color));
             }
         }
+
+        // 巻き戻しの残像(FX-09):マフラーと線のかすれを描かず、体の線だけにする
+        public void MakeGhost() => ghost = true;
 
         // 全体の不透明度(巻き戻しの残像に使う、FX-09)
         public void SetAlpha(float value)
@@ -169,6 +173,9 @@ namespace SkipRun
             eyeBack.enabled = eyeFront.enabled = !miss;
             foreach (var cross in crossEyes) cross.Main.enabled = cross.Grain.enabled = miss;
             spiral.Main.enabled = spiral.Grain.enabled = miss;
+            if (!ghost) return;
+            scarfTail.enabled = scarfBand.enabled = scarfInk.Main.enabled = false;
+            foreach (var stroke in strokes) stroke.Grain.enabled = false;
         }
 
         // ---------- 線を引く ----------

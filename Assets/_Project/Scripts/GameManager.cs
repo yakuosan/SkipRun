@@ -19,7 +19,7 @@ namespace SkipRun
         CourseView courseView;
         PaperBackground paper;
         FlipView figure;
-        readonly FlipView[] ghosts = new FlipView[3]; // 巻き戻しの残像(FX-09)
+        readonly FlipView[] ghosts = new FlipView[FxMath.RewindGhostCount]; // 巻き戻しの残像(FX-09)
         GameUI ui;
         FxView fx;
         AudioView audioView;
@@ -56,6 +56,7 @@ namespace SkipRun
             for (int k = 0; k < ghosts.Length; k++)
             {
                 ghosts[k] = new GameObject("RewindGhost").AddComponent<FlipView>();
+                ghosts[k].MakeGhost();
                 ghosts[k].gameObject.SetActive(false);
             }
             fx = new GameObject("Fx").AddComponent<FxView>();

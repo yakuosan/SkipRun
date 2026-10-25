@@ -301,12 +301,13 @@ namespace SkipRun.EditorTools
                         fx.EraserCrumbs(new Vector2(start, 0.9f), 0f, 8f);
                         fx.Tick(rt0);
                         float p = rt0 / Tuning.RewindPoseTime;
-                        for (int k = 0; k < 3; k++)
+                        for (int k = 0; k < FxMath.RewindGhostCount; k++)
                         {
                             var g = FxMath.RewindGhost(k, p);
                             if (g.Alpha <= 0.01f) continue;
                             var ghost = new GameObject("Ghost").AddComponent<FlipView>();
                             typeof(FlipView).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ghost, null);
+                            ghost.MakeGhost();
                             for (int i = 0; i < 30; i++) ghost.Animate(1f / 30f, FlipPoseKind.Rewind, 8f, false, 0.01f + k * 0.05f);
                             ghost.SetAlpha(g.Alpha);
                             ghost.transform.position = new Vector3(x + g.Offset, 0f, 0.1f);

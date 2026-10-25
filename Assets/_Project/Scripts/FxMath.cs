@@ -6,7 +6,8 @@ namespace SkipRun
     public static class FxMath
     {
         public const float ConfettiTime = 1.2f;
-        public const int CrumbCount = 8;
+        public const int CrumbCount = 12;
+        public const int RewindGhostCount = 2;
         const float CrumbGravity = 20f;
         const float CrumbFade = 0.3f;
 
@@ -66,11 +67,11 @@ namespace SkipRun
             public float Alpha;
         }
 
-        // 巻き戻しの残像(FX-09)。k 番目(0〜2)、p は 0〜1 の進み具合
+        // 巻き戻しの残像(FX-09)。k 番目(0〜1)、p は 0〜1 の進み具合
         public static Ghost RewindGhost(int k, float p)
         {
             float rest = 1f - Mathf.Clamp01(p);
-            return new Ghost { Offset = 0.7f * (k + 1) * rest * rest, Alpha = Mathf.Max(0f, 0.45f - 0.12f * k) * rest };
+            return new Ghost { Offset = 0.8f * (k + 1) * rest * rest, Alpha = Mathf.Max(0f, 0.28f - 0.12f * k) * rest };
         }
 
         public struct CrumbState
@@ -85,8 +86,8 @@ namespace SkipRun
         public const float CrumbCarry = 0.85f;
         public static CrumbState Crumb(int i, float t, Vector2 center, int seed, float carry = 0f)
         {
-            float angle = Mathf.Lerp(100f, 160f, PencilLine.Noise(seed, i, 0, 17) * 0.5f + 0.5f) * Mathf.Deg2Rad;
-            float speed = Mathf.Lerp(3f, 5f, PencilLine.Noise(seed, i, 0, 18) * 0.5f + 0.5f);
+            float angle = Mathf.Lerp(95f, 150f, PencilLine.Noise(seed, i, 0, 17) * 0.5f + 0.5f) * Mathf.Deg2Rad;
+            float speed = Mathf.Lerp(1.5f, 3f, PencilLine.Noise(seed, i, 0, 18) * 0.5f + 0.5f);
             float spin = PencilLine.Noise(seed, i, 0, 19) * 720f;
             float vx = Mathf.Cos(angle) * speed + carry * CrumbCarry, vy = Mathf.Sin(angle) * speed;
             float height = Mathf.Max(0f, center.y);

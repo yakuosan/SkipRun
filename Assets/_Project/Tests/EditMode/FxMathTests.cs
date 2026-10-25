@@ -89,12 +89,13 @@ namespace SkipRun.Tests
         [Test]
         public void FX_09_残像は前から主人公に近づきながら消える()
         {
-            for (int k = 0; k < 3; k++)
+            Assert.That(FxMath.RewindGhostCount, Is.EqualTo(2));
+            for (int k = 0; k < FxMath.RewindGhostCount; k++)
             {
                 var start = FxMath.RewindGhost(k, 0f);
                 var end = FxMath.RewindGhost(k, 1f);
-                Assert.That(start.Offset, Is.EqualTo(0.7f * (k + 1)).Within(Eps), "最初は主人公の前にいる");
-                Assert.That(start.Alpha, Is.EqualTo(0.45f - 0.12f * k).Within(Eps), "遠いほどうすい");
+                Assert.That(start.Offset, Is.EqualTo(0.8f * (k + 1)).Within(Eps), "最初は主人公の前にいる");
+                Assert.That(start.Alpha, Is.EqualTo(0.28f - 0.12f * k).Within(Eps), "遠いほどうすい");
                 Assert.That(end.Offset, Is.EqualTo(0f).Within(Eps));
                 Assert.That(end.Alpha, Is.EqualTo(0f).Within(Eps));
                 float previous = float.MaxValue;
@@ -110,6 +111,7 @@ namespace SkipRun.Tests
         [Test]
         public void FX_10_消しゴムのかすは後ろ上へはじけて地面より下に行かない()
         {
+            Assert.That(FxMath.CrumbCount, Is.EqualTo(12));
             for (int seed = 0; seed < 20; seed++)
             {
                 for (int i = 0; i < FxMath.CrumbCount; i++)
