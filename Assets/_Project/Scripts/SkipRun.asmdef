@@ -2,7 +2,8 @@
     "name": "SkipRun",
     "rootNamespace": "SkipRun",
     "references": [
-        "UnityEngine.UI"
+        "UnityEngine.UI",
+        "unityroom"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

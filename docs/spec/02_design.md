@@ -374,6 +374,32 @@ stateDiagram-v2
 | YouTube Playables(itch.io でも可) | `Builds/WebGL` | Disabled(Playables の必須要件) | 専用テンプレート(FlipRun) | `tools/build_webgl.sh`、メニュー「SkipRun > Build WebGL」 |
 | unityroom | `Builds/unityroom` | **Gzip**(unityroom の必須要件)。Decompression Fallback はオフ、Development Build はオフ | unityroom が用意するページを使う(`Build` フォルダの4ファイルだけを上げる) | `tools/build_webgl.sh unityroom`、メニュー「SkipRun > Build WebGL (unityroom)」 |
 
+## 6.75 性能の計測モード(DEV-01〜03、T-47)
+
+| ファイル | 役割 | 種類 |
+|---|---|---|
+| `FrameStats.cs` | フレームの経過時間を集めて、平均 fps・落ちたフレームの割合(25ms 超)・いちばん遅いフレームを計算する | 純粋ロジック |
+| `AutoPilot.cs` | RunRules の状態から、その瞬間の入力(TapResult)を決める自動プレイ | 純粋ロジック |
+| `PerfMonitor.cs` | 計測モードの切り替え、表示(IMGUI。Unity 組み込みのフォントを使うので、同梱フォントのサブセットに影響しない)、コンソールへの出力 | 表示 |
+| `Plugins/WebGL/Perf.jslib` | `performance.now()`(読み込み開始からの時間)、JS ヒープ(`performance.memory`、Chrome だけ)、WebAssembly のメモリの大きさをブラウザから読む | ブラウザ |
+
+- 読み込み時間:最初のフレーム(タイトル画面が出た時点)の `performance.now()`。ページの読み込み開始(navigation start)からの時間なので、NFR-08 の「読み込み開始から操作できるまで」にあたる
+- 自動プレイ:AD 壁の手前(速度 × 0.8 秒)でゲージがあればスキップ。次の障害物の中央に、ジャンプの滞空時間の半分で着く位置で跳ぶ。ミスしたらゲージがあれば巻き戻す。タイトルとゲームオーバーではタップする
+- エディタやテストでは jslib を呼ばない(WebGL のビルドでだけ使う)
+
+## 6.76 unityroom のスコアランキング(RANK-01〜04、T-49)
+
+| ファイル | 役割 | 種類 |
+|---|---|---|
+| `RankingScore.cs` | 送るかどうかと、送る値(スコアの秒)を決める | 純粋ロジック |
+| `UnityroomRanking.cs` | ゲームオーバーで unityroom に送る。全体が `#if UNITYROOM` の中にある | 表示(通信) |
+| `Editor/SkipRunBuild.cs` | unityroom 用のビルドに定義 `UNITYROOM` を足し(`BuildPlayerOptions.extraScriptingDefines`)、キーのファイルを確かめる | エディタ |
+
+- ライブラリ:`naichilab/unityroom-client-library` v0.9.6(Packages/manifest.json に git の URL で、タグを固定して入れる)。`UnityroomApiClient.Instance.SendScore(ボードNo, スコア, ScoreboardWriteMode.HighScoreDesc)` で送る。ライブラリは 6 秒に1回まで送り、失敗したら2回まで送り直す。エディタでは送らずにログを出すだけ
+- `UnityroomApiClient` は MonoBehaviour で、キーは非公開のフィールド `HmacKey`。シーンはコードで組み立てるので、無効にした GameObject に部品を付け、キーを入れてから有効にする(`Awake` でキーを確かめるため)。キーはリフレクションで入れる(ライブラリのバージョンを固定しているので、フィールド名は変わらない)
+- キーは `Resources/unityroom_hmac.txt` から読む。前後の空白は取り除く
+- unityroom の管理画面での準備(ユーザーが行う):「API利用設定」で API を使う、「APIキー」で HMAC 認証用キーを発行、「スコアランキング」でスコアボードを作る(ボードNo 1、高い順)
+
 ## 6.8 音(SOUND-01〜06)
 
 | ファイル | 役割 | 種類 |
@@ -479,6 +505,7 @@ stateDiagram-v2
 | ShowThroughAlpha | 0.08 | 不透明度 | 裏写りの濃さ(VISUAL-20) |
 | ShowThroughParallax | 0.5 | 倍 | 裏写りが流れる速さ(コースに対する倍率) |
 | CrumbLife | 1.2 | 秒 | 消しゴムのかすが消えるまでの時間(FX-10) |
+| RankBoardNo | 1 | 番 | unityroom のスコアボードの番号(RANK-01) |
 | SkipPoseTime | 0.35 | 秒 | スキップポーズの長さ(RunRules 内) |
 | GameOverInputDelay | 0.6 | 秒 | 結果画面で入力を受け付けない時間(RunRules 内) |
 | NoGaugeMissTime | 0.8 | 秒 | ゲージ0でミスしたときの表示時間(RunRules 内) |

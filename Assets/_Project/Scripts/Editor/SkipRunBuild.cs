@@ -20,15 +20,23 @@ namespace SkipRun.EditorTools
         }
 
         // unityroom 用:unityroom の必須要件で Gzip 圧縮。ページは unityroom が用意する
+        // スコアランキングの送信を入れる(RANK-02)。キーのファイルがなければビルドしない(RANK-03)
         [MenuItem("SkipRun/Build WebGL (unityroom)")]
         public static void BuildUnityroom()
         {
+            const string keyPath = "Assets/_Project/Resources/unityroom_hmac.txt";
+            if (!File.Exists(keyPath) || string.IsNullOrWhiteSpace(File.ReadAllText(keyPath)))
+            {
+                Debug.LogError($"[Build] unityroom の HMAC 認証用キーがありません。unityroom の「APIキー」画面のキーを {keyPath} に保存してください");
+                if (Application.isBatchMode) EditorApplication.Exit(1);
+                return;
+            }
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
             PlayerSettings.WebGL.template = "PROJECT:FlipRun";
-            Build("Builds/unityroom");
+            Build("Builds/unityroom", "UNITYROOM");
         }
 
-        static void Build(string defaultOutput)
+        static void Build(string defaultOutput, params string[] defines)
         {
             PlayerSettings.WebGL.decompressionFallback = false;
             PlayerSettings.WebGL.nameFilesAsHashes = false;                          // ファイル名は英数字と . - _ だけ(ST-9)
@@ -48,6 +56,7 @@ namespace SkipRun.EditorTools
                 locationPathName = output,
                 target = BuildTarget.WebGL,
                 options = BuildOptions.None, // Development Build はオフ
+                extraScriptingDefines = defines,
             };
             var report = BuildPipeline.BuildPlayer(options);
             var summary = report.summary;

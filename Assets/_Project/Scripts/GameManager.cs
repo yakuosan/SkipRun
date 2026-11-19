@@ -63,9 +63,13 @@ namespace SkipRun
             }
             fx = new GameObject("Fx").AddComponent<FxView>();
             audioView = gameObject.AddComponent<AudioView>();
+            var perf = gameObject.AddComponent<PerfMonitor>();
             ui = new GameObject("UI", typeof(RectTransform)).AddComponent<GameUI>();
 
             rules = new RunRules(SaveData.LoadBest(), () => Random.Range(int.MinValue, int.MaxValue));
+#if UNITYROOM
+            UnityroomRanking.Setup();
+#endif
             tutorial = SaveData.LoadTutorial();
             rules.MissWaitTime = tutorial.MissWaitTime;
             rules.RunStarted += () =>
@@ -131,6 +135,9 @@ namespace SkipRun
                 missPanelAt = -1f;
                 ui.HideMiss();
                 if (rules.IsNewBest) SaveData.SaveBest(rules.Best);
+#if UNITYROOM
+                UnityroomRanking.Send(rules.Score); // unityroom のランキング(RANK-01)
+#endif
                 audioView.Play(rules.IsNewBest ? Sfx.NewBest : Sfx.GameOver);
                 audioView.SetDucked(true);
                 ui.ShowGameOver(rules.Score, rules.Best, rules.IsNewBest);
@@ -139,6 +146,9 @@ namespace SkipRun
             courseView.Init(rules.Course, rules.IsCollected);
             background.Init(rules.Course.Seed);
             ui.ShowTitle(true);
+            // 計測モードの自動プレイ(DEV-03)
+            if (perf.Bot && InputOverride == null) InputOverride = () => AutoPilot.Decide(rules);
+            perf.Context = () => $"state={rules.State} t={rules.Time:F1} chunk={Course.ChunkIndexAt(rules.PlayerX)} freeze={rules.FreezeTimer:F2}";
         }
 
         void Update()
