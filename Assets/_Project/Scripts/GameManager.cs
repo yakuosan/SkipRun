@@ -67,6 +67,9 @@ namespace SkipRun
             ui = new GameObject("UI", typeof(RectTransform)).AddComponent<GameUI>();
 
             rules = new RunRules(SaveData.LoadBest(), () => Random.Range(int.MinValue, int.MaxValue));
+#if UNITYROOM
+            UnityroomRanking.Setup();
+#endif
             tutorial = SaveData.LoadTutorial();
             rules.MissWaitTime = tutorial.MissWaitTime;
             rules.RunStarted += () =>
@@ -132,6 +135,9 @@ namespace SkipRun
                 missPanelAt = -1f;
                 ui.HideMiss();
                 if (rules.IsNewBest) SaveData.SaveBest(rules.Best);
+#if UNITYROOM
+                UnityroomRanking.Send(rules.Score); // unityroom のランキング(RANK-01)
+#endif
                 audioView.Play(rules.IsNewBest ? Sfx.NewBest : Sfx.GameOver);
                 audioView.SetDucked(true);
                 ui.ShowGameOver(rules.Score, rules.Best, rules.IsNewBest);

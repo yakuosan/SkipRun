@@ -11,6 +11,12 @@ case ${1:-youtube} in
   unityroom) METHOD=BuildUnityroom; NAME=unityroom ;;
   *) echo "youtube か unityroom を指定する"; exit 1 ;;
 esac
+# unityroom 用はスコアランキングの HMAC 認証用キーが要る(RANK-03)。前のビルドを消す前に確かめる
+KEY="$P/Assets/_Project/Resources/unityroom_hmac.txt"
+if [ "$NAME" = unityroom ] && ! grep -q '[^[:space:]]' "$KEY" 2>/dev/null; then
+  echo "unityroom の HMAC 認証用キーがありません。unityroom の「APIキー」画面のキーを $KEY に保存してください"
+  exit 1
+fi
 CLONE=${BUILD_CLONE:-${TMPDIR:-/tmp}/flip-run-build-clone}
 UNITY=/Applications/Unity/Hub/Editor/2022.3.62f3/Unity.app/Contents/MacOS/Unity
 OUT="$P/Builds/$NAME"

@@ -38,6 +38,10 @@ sysinfo.txt
 # バッチモードで描画した確認用の画像
 /tools/capture/out/
 
+# unityroom の HMAC 認証用キー(RANK-03)。キーは Git に入れない
+/Assets/_Project/Resources/unityroom_hmac.txt
+/Assets/_Project/Resources/unityroom_hmac.txt.meta
+
 # ---- OS ----
 .DS_Store
 /tools/audio/out/

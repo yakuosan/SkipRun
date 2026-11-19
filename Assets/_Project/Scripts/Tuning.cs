@@ -69,6 +69,9 @@ namespace SkipRun
         public const float ShowThroughAlpha = 0.08f;   // 裏写りの濃さ
         public const float ShowThroughParallax = 0.5f; // 裏写りが流れる速さ(コースに対する倍率)
 
+        // unityroom のスコアランキング(RANK-01)
+        public const int RankBoardNo = 1;
+
         // 入力
         public const float DoubleTapTime = 0.3f;
 
