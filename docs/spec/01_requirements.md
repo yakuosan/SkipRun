@@ -141,10 +141,10 @@
 
 | ID | 受け入れ基準 | 状態 |
 |---|---|---|
-| RANK-01 | unityroom の版では、ゲームオーバーのときに、そのランのスコア(SCORE-01、秒)を unityroom のスコアボード `RankBoardNo`(1)に、高い順(HighScoreDesc)で送る。スコアが 0 のときは送らない | 🧪 |
-| RANK-02 | 送信は unityroom 用のビルドにだけ入れる(ビルドの定義 `UNITYROOM`)。YouTube 用のビルドとエディタでは送信の処理を含めず、通信もしない(NFR-10) | 🧪 |
-| RANK-03 | HMAC 認証用キーは Git に入れない(`Assets/_Project/Resources/unityroom_hmac.txt`、`.gitignore` で除外)。キーのファイルがないか空のときは、unityroom 用のビルドを止めて知らせる | 🧪 |
-| RANK-04 | 送信に失敗しても、ゲームは止まらず、遊び続けられる | 🧪 |
+| RANK-01 | unityroom の版では、ゲームオーバーのときに、そのランのスコア(SCORE-01、秒)を unityroom のスコアボード `RankBoardNo`(1)に、高い順(HighScoreDesc)で送る。スコアが 0 のときは送らない | ✅ |
+| RANK-02 | 送信は unityroom 用のビルドにだけ入れる(ビルドの定義 `UNITYROOM`)。YouTube 用のビルドとエディタでは送信の処理を含めず、通信もしない(NFR-10) | ✅ |
+| RANK-03 | HMAC 認証用キーは Git に入れない(`Assets/_Project/Resources/unityroom_hmac.txt`、`.gitignore` で除外)。キーのファイルがないか空のときは、unityroom 用のビルドを止めて知らせる | ✅ |
+| RANK-04 | 送信に失敗しても、ゲームは止まらず、遊び続けられる | ✅ |
 
 ### UI:画面表示
 
