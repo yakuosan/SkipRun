@@ -45,7 +45,7 @@ public static class Runner
                 }
                 foreach (var args in cases)
                 {
-                    string name = $"{type.Name}.{method.Name}({string.Join(",", args)})";
+                    string name = $"{type.Name}.{method.Name}({string.Join(",", args.Select(a => a ?? "null"))})";
                     try
                     {
                         method.Invoke(Activator.CreateInstance(type), args);

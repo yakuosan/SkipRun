@@ -7,11 +7,13 @@ namespace SkipRun
     {
         readonly TapInput input = new TapInput();
 
-        // 日本語の表示確認用(エディタのみ)。ビルドでは Playables の getLanguage で決める(T-30 で対応、それまでは英語)
+        // 日本語の表示確認用(エディタのみ)。ビルドでは Playables の getLanguage で決め、Playables の外は英語(UI-09、YT-11)
         [SerializeField] Language editorLanguage = Language.English;
 
         RunRules rules;
         Camera cam;
+        Platform platform;
+        bool initialized;
 
         // PlayMode テストから自動操作するための差し替え口(T-24)。null なら実際の入力を読む
         public System.Func<TapResult> InputOverride;
@@ -50,6 +52,17 @@ namespace SkipRun
             if (cam.GetComponent<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Palette.Paper;
+
+            // Playables では言語とセーブがそろうのを待ってから組み立てる(YT-02)。外ではすぐ組み立てる
+            platform = new GameObject("Platform").AddComponent<Platform>();
+            if (platform.Ready) Init();
+        }
+
+        // 部品を組み立て、タイトル画面を出す
+        void Init()
+        {
+            initialized = true;
+            if (platform.InPlayables) Texts.Current = platform.Language;
 
             paper = new GameObject("Paper").AddComponent<PaperBackground>();
             background = new GameObject("Background").AddComponent<BackgroundView>();
@@ -135,6 +148,7 @@ namespace SkipRun
                 missPanelAt = -1f;
                 ui.HideMiss();
                 if (rules.IsNewBest) SaveData.SaveBest(rules.Best);
+                platform.SendScore(rules.Score); // YouTube のスコア(YT-06)
 #if UNITYROOM
                 UnityroomRanking.Send(rules.Score); // unityroom のランキング(RANK-01)
 #endif
@@ -149,10 +163,23 @@ namespace SkipRun
             // 計測モードの自動プレイ(DEV-03)
             if (perf.Bot && InputOverride == null) InputOverride = () => AutoPilot.Decide(rules);
             perf.Context = () => $"state={rules.State} t={rules.Time:F1} chunk={Course.ChunkIndexAt(rules.PlayerX)} freeze={rules.FreezeTimer:F2}";
+            platform.GameReady();
         }
 
         void Update()
         {
+            if (!initialized)
+            {
+                if (platform.Ready) Init();
+                return;
+            }
+            // YouTube の一時停止中は、ルールも入力も進めない(YT-03)。その間のタップは読み捨てる
+            if (platform.Paused)
+            {
+                input.Poll();
+                return;
+            }
+
             // 処理落ちしたフレームで障害物をすり抜けないように上限をかける(NFR-05)
             float dt = Mathf.Min(Time.deltaTime, 1f / 20f);
 

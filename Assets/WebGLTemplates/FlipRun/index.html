@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- YouTube Playables の SDK。ほかのどのコードよりも先に読み込む(YT-01、IN-1.1)。Playables の外では何もしない -->
+  <script src="https://www.youtube.com/game_api/v1"></script>
   <!-- 拡大縮小を止め、ゲームの画面をウィンドウいっぱいに表示する(NFR-11、02_design 6.7) -->
   <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>{{{ PRODUCT_NAME }}}</title>
@@ -21,6 +23,45 @@
 <body>
   <canvas id="unity-canvas" tabindex="-1"></canvas>
   <div id="loading"><div id="loading-fill"></div></div>
+  <script>
+    // YouTube Playables との連携(YT-01〜11、02_design 6.77)。SDK を呼んだ結果をここに置き、Unity(Platform.cs)が読む。
+    // 言語・セーブ・音の設定は、Unity の読み込みと並行して取りにいく
+    var unityInstance = null;
+    var platform = window.flipRunPlatform = {
+      inPlayables: false, language: "", audioEnabled: true, paused: false, loadState: 1, loadedData: "",
+    };
+    if (typeof ytgame !== "undefined" && ytgame.IN_PLAYABLES_ENV) {
+      platform.inPlayables = true;
+      platform.loadState = 0;
+      // 一時停止と音の変化は、次のフレームを待たずにすぐ Unity に知らせる(YT-03、YT-04)
+      var send = function (method, value) {
+        if (!unityInstance) return; // Unity がまだなら、Platform の起動時に platform の値を読む
+        if (value === undefined) unityInstance.SendMessage("Platform", method);
+        else unityInstance.SendMessage("Platform", method, value);
+      };
+      ytgame.game.firstFrameReady(); // 読み込み画面(鉛筆のバー)を出した(YT-01)
+      ytgame.system.getLanguage()
+        .then(function (tag) { platform.language = tag || "en"; })
+        .catch(function () { platform.language = "en"; }); // 失敗したら英語(YT-11)
+      platform.audioEnabled = ytgame.system.isAudioEnabled();
+      ytgame.system.onAudioEnabledChange(function (enabled) {
+        platform.audioEnabled = enabled;
+        send("OnYtAudio", enabled ? "1" : "0");
+      });
+      ytgame.system.onPause(function () { platform.paused = true; send("OnYtPause"); });
+      ytgame.system.onResume(function () { platform.paused = false; send("OnYtResume"); });
+      // 一時的に使えないときは、0.5秒あけて最大3回やり直す。それでも失敗したら保存しない(YT-09)
+      (function load(attempt) {
+        ytgame.game.loadData().then(function (data) {
+          platform.loadedData = data || "";
+          platform.loadState = 1;
+        }).catch(function (e) {
+          if (e && e.errorType === "API_UNAVAILABLE" && attempt < 3) setTimeout(function () { load(attempt + 1); }, 500);
+          else platform.loadState = 2;
+        });
+      })(0);
+    }
+  </script>
   <script src="Build/{{{ LOADER_FILENAME }}}"></script>
   <script>
     var loading = document.querySelector("#loading");
@@ -46,10 +87,12 @@
     };
     createUnityInstance(document.querySelector("#unity-canvas"), config, function (progress) {
       fill.style.width = (100 * progress) + "%";
-    }).then(function () {
+    }).then(function (instance) {
+      unityInstance = instance;
       loading.remove();
     }).catch(function (message) {
       console.error(message);
+      if (platform.inPlayables) ytgame.health.logError();
     });
   </script>
 </body>

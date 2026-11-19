@@ -69,6 +69,9 @@ namespace SkipRun
         public const float ShowThroughAlpha = 0.08f;   // 裏写りの濃さ
         public const float ShowThroughParallax = 0.5f; // 裏写りが流れる速さ(コースに対する倍率)
 
+        // YouTube Playables(YT-02):言語とセーブを待つ最長の時間
+        public const float PlatformBootTimeout = 3f;
+
         // unityroom のスコアランキング(RANK-01)
         public const int RankBoardNo = 1;
 

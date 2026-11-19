@@ -400,6 +400,36 @@ stateDiagram-v2
 - キーは `Resources/unityroom_hmac.txt` から読む。前後の空白は取り除く
 - unityroom の管理画面での準備(ユーザーが行う):「API利用設定」で API を使う、「APIキー」で HMAC 認証用キーを発行、「スコアランキング」でスコアボードを作る(ボードNo 1、高い順)
 
+## 6.77 YouTube Playables の SDK(YT-01〜11、T-30〜33)
+
+| ファイル | 役割 | 種類 |
+|---|---|---|
+| `WebGLTemplates/FlipRun/index.html` | SDK をいちばん先に読み込む。`firstFrameReady`、言語・セーブ・音の取得、`onPause` / `onResume` / `onAudioEnabledChange` の登録をする。結果は `window.flipRunPlatform` に置き、一時停止と音の変化は `SendMessage` ですぐにゲームへ知らせる | ブラウザ |
+| `Plugins/WebGL/Playables.jslib` | `window.flipRunPlatform` を読む、`gameReady` / `saveData` / `sendScore` を呼ぶ | ブラウザ |
+| `SaveState.cs` | セーブの中身(ベストと案内の進み具合)と、文字列への変換・読み取り(YT-10) | 純粋ロジック |
+| `SaveSlot.cs` | 読み込みが終わるまで保存しない、遅れて読み込めたらまとめて保存する、の判断(YT-09) | 純粋ロジック |
+| `Platform.cs` | Playables の中か外かで、言語・保存先・音・一時停止・スコア送信を切り替える(GameObject 名 `Platform`。テンプレートの SendMessage の宛先) | 表示側 |
+
+### 起動の流れ
+1. ページ:SDK を読み込む → `IN_PLAYABLES_ENV` なら `firstFrameReady()`、`getLanguage()`・`loadData()`・`isAudioEnabled()` を始め、`onPause` などを登録する(Unity の読み込みと並行)
+2. Unity:`GameManager.Awake` はカメラと紙の色だけ用意し、`Platform` の準備(言語・セーブがそろう、または `PlatformBootTimeout` 3秒)を待ってから、今までの組み立て(Init)をする
+3. タイトル画面ができたら `gameReady()`
+- `loadData` が `API_UNAVAILABLE` で失敗したら、0.5秒あけて最大3回やり直す。それでも失敗したら保存しない(YT-09)
+- Playables の外:待たずにすぐ組み立てる。言語は英語(エディタは `editorLanguage`)、保存先は PlayerPrefs
+
+### セーブの形(YT-10)
+```
+v=1
+best=95.34
+tutorial=5
+```
+- `best` は秒(小数第2位まで)、`tutorial` は ONB-01 のビット(ジャンプ 1、スキップ 2、巻き戻し 4)
+- 読むとき:`v=` が無い・数字でない、行が `キー=値` でない、値が数字でない → その行を無視する。全部だめなら初期値
+
+### 一時停止(YT-03)
+- `Time.timeScale = 0`、`AudioListener.pause = true`、`OnDemandRendering.renderFrameInterval = 10`(描画を 1/10 に減らす)。GameManager は一時停止中、ルールも入力も進めない
+- 再開:元に戻し、一時停止中に溜まったタップは捨てる
+
 ## 6.8 音(SOUND-01〜06)
 
 | ファイル | 役割 | 種類 |
@@ -506,6 +536,7 @@ stateDiagram-v2
 | ShowThroughParallax | 0.5 | 倍 | 裏写りが流れる速さ(コースに対する倍率) |
 | CrumbLife | 1.2 | 秒 | 消しゴムのかすが消えるまでの時間(FX-10) |
 | RankBoardNo | 1 | 番 | unityroom のスコアボードの番号(RANK-01) |
+| PlatformBootTimeout | 3 | 秒 | Playables で、言語とセーブを待つ最長の時間(YT-02) |
 | SkipPoseTime | 0.35 | 秒 | スキップポーズの長さ(RunRules 内) |
 | GameOverInputDelay | 0.6 | 秒 | 結果画面で入力を受け付けない時間(RunRules 内) |
 | NoGaugeMissTime | 0.8 | 秒 | ゲージ0でミスしたときの表示時間(RunRules 内) |

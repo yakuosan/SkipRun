@@ -7,7 +7,7 @@ namespace NUnit.Framework
 {
     [AttributeUsage(AttributeTargets.Method)] public class TestAttribute : Attribute { }
     [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
-    public class TestCaseAttribute : Attribute { public object[] Arguments; public TestCaseAttribute(params object[] args) { Arguments = args; } }
+    public class TestCaseAttribute : Attribute { public object[] Arguments; public TestCaseAttribute(params object[] args) { Arguments = args ?? new object[] { null }; } }
     [AttributeUsage(AttributeTargets.Parameter)]
     public class ValueSourceAttribute : Attribute { public string SourceName; public ValueSourceAttribute(string name) { SourceName = name; } }
 
@@ -51,12 +51,14 @@ namespace NUnit.Framework
     public class NotBuilder
     {
         public Constraint EqualTo(object e) { var c = Is.EqualTo(e); return new Constraint(a => !c.Matches(a), "not " + c.Desc); }
+        public Constraint Null => new Constraint(a => a != null, "not null");
     }
 
     public static class Is
     {
         public static NotBuilder Not => new NotBuilder();
         public static EqualConstraint EqualTo(object e) => new EqualConstraint(e);
+        public static Constraint Null => new Constraint(a => a == null, "null");
         public static Constraint True => new Constraint(a => a is bool b && b, "true");
         public static Constraint False => new Constraint(a => a is bool b && !b, "false");
         public static Constraint Empty => new Constraint(a => !((IEnumerable)a).Cast<object>().Any(), "empty");
