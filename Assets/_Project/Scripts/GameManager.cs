@@ -224,8 +224,9 @@ namespace SkipRun
         // スキップ・巻き戻しは RunRules.Update の中で起きるので、まだ前のフレームの位置で描かれる
         Texture CaptureScreen()
         {
-            int width = Mathf.Max(1, Screen.width / 2);
-            int height = Mathf.Max(1, Screen.height / 2);
+            // カメラの描画先の大きさに合わせる(ふつうは画面と同じ。録画では縦長の画像に描くので、画面とは違う)
+            int width = Mathf.Max(1, cam.pixelWidth / 2);
+            int height = Mathf.Max(1, cam.pixelHeight / 2);
             if (snapshot == null || snapshot.width != width || snapshot.height != height)
             {
                 if (snapshot != null) Destroy(snapshot);

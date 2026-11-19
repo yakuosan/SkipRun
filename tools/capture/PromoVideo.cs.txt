@@ -1,0 +1,195 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using System.Text;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace SkipRun.EditorTools
+{
+    // 紹介動画の録画(tools/capture/capture.sh video が、複製したプロジェクトにだけ入れて使う)。
+    // 実際のゲームをプレイモードで 1/30 秒ずつ進め、決めた流れで自動操作して、全コマを PNG に書き出す。
+    // 効果音・BGM・タップの位置は events.txt に書き、tools/capture/promo_video.swift が動画にまとめる
+    public static class PromoVideo
+    {
+        const int Width = 1080, Height = 1920, Fps = 30;
+        const int MaxFrames = Fps * 90;
+
+        static string outDir;
+        static RenderTexture target;
+        static GameManager game;
+        static Camera cam;
+        static int frame;
+        static readonly StringBuilder events = new StringBuilder();
+        static Texture2D readback; // プレイモードに入ると作り直されるので、入ってから作る
+
+        // 流れ:タイトル → 走る(AD 壁をスキップ)→ スキップの 3 秒後からジャンプせずにミス → 巻き戻し → 5 秒走って終わり
+        enum Phase { Title, Run, WaitForMissDelay, WaitForMiss, AfterRewind, Done }
+        static Phase phase = Phase.Title;
+        static int phaseStart;
+        static int savedTutorial;
+        static float savedBest;
+        static bool hadPrefs;
+
+        public static void Run()
+        {
+            outDir = System.Environment.GetEnvironmentVariable("CAPTURE_OUT") ?? "video";
+            Directory.CreateDirectory(outDir);
+
+            // 遊ぶ人のエディタの記録を壊さないよう、戻せるように覚えておく。録画中は案内を出さない
+            hadPrefs = PlayerPrefs.HasKey("tutorial") || PlayerPrefs.HasKey("best_time");
+            savedTutorial = PlayerPrefs.GetInt("tutorial", 0);
+            savedBest = PlayerPrefs.GetFloat("best_time", 0f);
+            PlayerPrefs.SetInt("tutorial", 7);
+            PlayerPrefs.SetFloat("best_time", float.Parse(System.Environment.GetEnvironmentVariable("VIDEO_BEST") ?? "83.4", CultureInfo.InvariantCulture));
+            PlayerPrefs.Save();
+
+            var scene = EditorSceneManager.OpenScene(EditorBuildSettings.scenes[0].path);
+            // 日本語で録る(エディタだけの表示切り替え)
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                var gm = root.GetComponent<GameManager>();
+                if (gm == null) continue;
+                var so = new SerializedObject(gm);
+                so.FindProperty("editorLanguage").enumValueIndex = (int)Language.Japanese;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            EditorSettings.enterPlayModeOptionsEnabled = true;
+            EditorSettings.enterPlayModeOptions = EnterPlayModeOptions.DisableDomainReload | EnterPlayModeOptions.DisableSceneReload;
+            int seed = int.Parse(System.Environment.GetEnvironmentVariable("VIDEO_SEED") ?? "7");
+            Random.InitState(seed);
+            EditorApplication.playModeStateChanged += OnPlayMode;
+            EditorApplication.EnterPlaymode();
+        }
+
+        static void OnPlayMode(PlayModeStateChange state)
+        {
+            if (state != PlayModeStateChange.EnteredPlayMode) return;
+            Time.captureFramerate = Fps;
+            game = Object.FindObjectOfType<GameManager>();
+            cam = Camera.main;
+            target = new RenderTexture(Width, Height, 24);
+            readback = new Texture2D(Width, Height, TextureFormat.RGB24, false);
+            cam.targetTexture = target;
+            var canvas = GameObject.Find("UI").GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = cam;
+            canvas.planeDistance = 1f;
+            canvas.sortingOrder = 1000;
+            Hook(game.Rules);
+            game.InputOverride = Director;
+            Camera.onPostRender += OnPostRender;
+            Log($"start {frame}");
+        }
+
+        // ---------- 自動操作 ----------
+
+        static TapResult Director()
+        {
+            var rules = game.Rules;
+            int elapsed = frame - phaseStart;
+            TapResult input = default;
+            switch (phase)
+            {
+                case Phase.Title:
+                    if (elapsed >= Fps * 3 / 2)
+                    {
+                        input.Tap = true;
+                        Next(Phase.Run);
+                    }
+                    break;
+                case Phase.Run:
+                case Phase.WaitForMissDelay:
+                    input = AutoPilot.Decide(rules);
+                    break;
+                case Phase.WaitForMiss:
+                    // ジャンプしないでぶつかる。AD 壁はスキップする
+                    if (rules.State == RunState.Running)
+                    {
+                        var auto = AutoPilot.Decide(rules);
+                        if (auto.DoubleRight) input = auto;
+                    }
+                    else input = AutoPilot.Decide(rules); // ミスしたら巻き戻す
+                    break;
+                case Phase.AfterRewind:
+                    input = AutoPilot.Decide(rules);
+                    if (elapsed >= Fps * 5) Next(Phase.Done);
+                    break;
+            }
+            if (input.DoubleRight) Log($"tap {frame} right2");
+            else if (input.DoubleLeft) Log($"tap {frame} left2");
+            else if (input.Tap && phase != Phase.Title) Log($"tap {frame} jump");
+            else if (input.Tap) Log($"tap {frame} start");
+            return input;
+        }
+
+        static void Next(Phase next)
+        {
+            phase = next;
+            phaseStart = frame;
+            Log($"phase {frame} {next}");
+        }
+
+        // ---------- 音の出来事(GameManager と同じ割り当て) ----------
+
+        static void Hook(RunRules rules)
+        {
+            rules.Jumped += () => Log($"sfx {frame} Jump");
+            rules.Landed += () => Log($"sfx {frame} Land");
+            rules.CoinPicked += _ => Log($"coin {frame}");
+            rules.GaugeFilled += _ => Log($"sfx {frame} Gauge");
+            rules.Missed += () => { Log($"sfx {frame} Miss"); Log($"duck {frame} 1"); };
+            rules.GameEnded += () => { Log($"sfx {frame} {(rules.IsNewBest ? "NewBest" : "GameOver")}"); Log($"duck {frame} 1"); };
+            rules.Seeked += side =>
+            {
+                Log($"sfx {frame} {(side == Side.Right ? "Skip" : "Rewind")}");
+                Log($"duck {frame} 0");
+                if (side == Side.Right && phase == Phase.Run) Next(Phase.WaitForMissDelay);
+                if (side == Side.Left && phase == Phase.WaitForMiss) Next(Phase.AfterRewind);
+            };
+        }
+
+        // ---------- コマを書き出す ----------
+
+        static void OnPostRender(Camera c)
+        {
+            if (c != cam || cam.targetTexture != target) return;
+            var previous = RenderTexture.active;
+            RenderTexture.active = target;
+            readback.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+            readback.Apply();
+            RenderTexture.active = previous;
+            File.WriteAllBytes(Path.Combine(outDir, $"f{frame:D5}.png"), readback.EncodeToPNG());
+
+            // ゲームが始まったら BGM(タイトルからプレイを始めたとき、SOUND-03)
+            if (phase == Phase.Run && frame == phaseStart) { Log($"sfx {frame} Start"); Log($"bgm {frame}"); }
+            if (phase == Phase.WaitForMissDelay && frame - phaseStart >= Fps * 3) Next(Phase.WaitForMiss);
+            frame++;
+            if (phase == Phase.Done || frame >= MaxFrames) Finish();
+        }
+
+        static void Finish()
+        {
+            Camera.onPostRender -= OnPostRender;
+            Log($"end {frame}");
+            File.WriteAllText(Path.Combine(outDir, "events.txt"), events.ToString());
+            if (hadPrefs)
+            {
+                PlayerPrefs.SetInt("tutorial", savedTutorial);
+                PlayerPrefs.SetFloat("best_time", savedBest);
+            }
+            else
+            {
+                PlayerPrefs.DeleteKey("tutorial");
+                PlayerPrefs.DeleteKey("best_time");
+            }
+            PlayerPrefs.Save();
+            Debug.Log($"[Video] {frame} frames");
+            EditorApplication.Exit(0);
+        }
+
+        static void Log(string line) => events.AppendLine(line);
+    }
+}

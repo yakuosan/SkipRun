@@ -8,6 +8,7 @@
 #     ui       :UI の各画面(HUD・タイトル・ミス・ゲージ0のミス・結果)を英語と日本語で
 #     fx       :手触りの演出(着地・ジャンプ・コイン・ゲージ・結果・ベスト更新)の途中の瞬間
 #     art      :公開用のサムネイルとアイコン(docs/art/store にも置く)
+#     video    :紹介動画(実際のゲームを自動操作で録画し、promo_video.swift で音とタップの印を付けて MP4 にする)
 set -e
 MODE=${1:?page-flip / course / ui / fx / art のどれかを指定する}
 D=$(cd $(dirname $0) && pwd); P=$(cd $D/../.. && pwd)
@@ -19,6 +20,7 @@ mkdir -p "$OUT" "$CLONE"
 rm -rf "${CLONE:?}/Assets" "${CLONE:?}/Packages" "${CLONE:?}/ProjectSettings"
 cp -cR "$P/Assets" "$P/Packages" "$P/ProjectSettings" "$CLONE/"
 cp "$D/CaptureHarness.cs.txt" "$CLONE/Assets/_Project/Scripts/Editor/CaptureHarness.cs"
+cp "$D/PromoVideo.cs.txt" "$CLONE/Assets/_Project/Scripts/Editor/PromoVideo.cs"
 
 run() { # $1 = 出力名, $2 = 呼ぶメソッド, 残り = 環境変数
   local name=$1 method=$2; shift 2
@@ -54,5 +56,11 @@ case $MODE in
     mkdir -p "$P/docs/art/store" && cp "$OUT"/art/*.png "$P/docs/art/store/"
     sips -Z 512 "$P/docs/art/store/icon_1024.png" --out "$P/docs/art/store/icon_512.png" >/dev/null
     ls "$P/docs/art/store" ;;
-  *) echo "page-flip / course / ui / fx / art のどれかを指定する"; exit 1 ;;
+  video)
+    rm -rf "${OUT:?}/video"; mkdir -p "$OUT/video"
+    env TMPDIR=/tmp/ CAPTURE_OUT="$OUT/video" "$UNITY" -batchmode -projectPath "$CLONE" \
+      -executeMethod SkipRun.EditorTools.PromoVideo.Run -logFile "$OUT/video.log"
+    swift "$D/promo_video.swift" "$OUT/video" "$P" "$OUT/fliprun_promo.mp4"
+    echo "$OUT/fliprun_promo.mp4" ;;
+  *) echo "page-flip / course / ui / fx / art / video のどれかを指定する"; exit 1 ;;
 esac

@@ -70,6 +70,7 @@
 | T-45 | 初めて遊ぶ人への案内(ジャンプ・スキップ・巻き戻しを覚えるまで、その場面で案内を出す) | ONB-01〜06, QA-UX-01〜02 | 🧪 |
 | T-46 | プレイテスト(5人以上)と改善。進め方と記録シートは `docs/playtest/README.md` | QA-UX-01〜04 | ⬜ |
 | T-47 | 性能計測と最適化。計測モード(DEV-01〜03)を作り、PC のブラウザと iPhone で測る。結果は `docs/perf/results.md`(Mac は測定済み、iPhone はこれから) | QA-VIS-04, NFR-06〜10, DEV-01〜03 | 🟡 |
+| T-50 | X(旧 Twitter)用の紹介動画と紹介文。動画は `tools/capture/capture.sh video` で、実際のゲームを自動操作で録画して作る(縦 1080×1920、約23秒、音とタップの印付き)。紹介文は `docs/promo/x_post.md` | ― | ✅ |
 | T-49 | unityroom のスコアランキング(ゲームオーバーでスコアを送る。unityroom の版だけ) | RANK-01〜04 | ✅ |
 | T-48 | 公開用の素材(タイトル・説明・サムネイル・タグ)とライセンス記録(サムネイル 16:9・9:16・文字なし、アイコン 1024・512 を `docs/art/store` に作成。`tools/capture/capture.sh art` で作り直せる。Playables 用の比率と説明文・タグは承認後) | REL-01〜03 | 🟡 |
 
