@@ -46,3 +46,7 @@ sysinfo.txt
 .DS_Store
 /tools/audio/out/
 /tools/difficulty/out/
+
+# 公開リポジトリに置けない音の素材（OpenTracks の規約で、音源そのものの配布は禁止）。手元にだけ置く。入手先は docs/licenses.md
+Assets/_Project/Resources/Audio/bgm.mp3
+Assets/_Project/Resources/Audio/bgm.mp3.meta
